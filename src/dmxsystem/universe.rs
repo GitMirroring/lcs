@@ -15,8 +15,8 @@ GNU General Public License for more details.
 You should have received a copy of the GNU General Public License
 along with LCS.  If not, see <http://www.gnu.org/licenses/>. */
 
-//facade class for the DMX system
-//should offer an elegant interface
+//! This module contains the facade class for the DMX system
+//! should offer an elegant interface
 
 use std::collections::{BTreeMap, HashMap};
 use std::option::Option;
@@ -38,24 +38,29 @@ use serial::posix::TTYSettings;
 use dmxsystem::devs::*;
 use dmxsystem::upthread::{Updater, UpThread};
 
+/// This struct is the facade of the DMS system. Through its methods
+/// is possible to control every funtionality offered by the system.
 pub struct Universe {
-    lights:  BTreeMap<String, Arc<SimpleLight>>,
-    colors:  HashMap<String, ColorLight>,
-    dimmers: HashMap<String, Dimmer>,
+    //deletion can be logically handled with Option
+    lights:  Vec<Arc<SimpleLight>>,
+    colors:  Vec<Option<ColorLight>>,
+    dimmers: Vec<Option<Dimmer>>,
     updater: Option<UpThread>,
 }
 pub struct Transition(JoinHandle<()>, Arc<AtomicBool>);
 
-impl Universe{
+impl Universe {
     
     pub fn new() -> Universe {
         Universe{
-            lights:  BTreeMap::new(),
-            colors:  HashMap::new(),
-            dimmers: HashMap::new(),
+            lights:  Vec::new(),
+            colors:  Vec::new(),
+            dimmers: Vec::new(),
             updater: None,
         }
     }
+
+    //lookup serde
     pub fn load<P: AsRef<Path>>(path: P) -> Result<Universe> {
         let u = Self::new();
         let mut file = try!(File::open(path));
@@ -72,7 +77,7 @@ impl Universe{
   // }
 
     pub fn start(&mut self, settings: TTYSettings){
-        self.updater = Some(Updater::set(self.lights.values().cloned().collect::<Vec<_>>(), settings).start());
+        self.updater = Some(Updater::set(self.lights.clone(), settings).start());
     }
     pub fn stop(&mut self){
         if let Some(c) = self.updater.take() {
@@ -80,24 +85,27 @@ impl Universe{
         }
     }
 
-    pub fn add_light(&mut self, name: String, first_ch: u16, number_of_channels: u16) -> Arc<SimpleLight>{
-        let new_light = Arc::new(SimpleLight::new(name.clone(), first_ch, number_of_channels));
-        self.lights.entry(name).or_insert(new_light.clone());
+    pub fn add_light(&mut self, first_ch: u16, number_of_channels: u16) -> Arc<SimpleLight>{
+        let new_light = Arc::new(SimpleLight::new(self.lights.len(), first_ch, number_of_channels));
+        self.lights.push(new_light.clone());
+        self.dimmers.push(None);
+        self.colors.push(None);
         new_light
     }
-    pub fn add_dimmer(&mut self, name: String, dimmer_ch: u16){
-        self.dimmers.insert(name.clone(), Dimmer::new(self.lights.get(&name).unwrap().clone(), dimmer_ch)); //add error checking
+    pub fn add_dimmer(&mut self, id: usize, dimmer_ch: u16){
+        let dimmer = Dimmer::new(self.lights[id].clone(), dimmer_ch);
+        self.dimmers[id] = Some(dimmer); //add error checking
     }
-    pub fn add_rgb(&mut self, name: String, red_ch: u16, green_ch: u16, blue_ch:u16){
-        self.colors.insert(name.clone(), ColorLight::rgb(self.lights.get(&name).unwrap().clone(), red_ch, green_ch, blue_ch)); //add error checking
+    pub fn add_rgb(&mut self, id: usize, red_ch: u16, green_ch: u16, blue_ch:u16){
+        self.colors[id] = Some(ColorLight::rgb(self.lights[id].clone(), red_ch, green_ch, blue_ch)); //add error checking
     }
-    pub fn add_rgbw(&mut self, name: String, red: u16, green: u16, blue: u16, white: u16) {
-        self.colors.insert(name.clone(), ColorLight::rgbw(self.lights.get(&name).unwrap().clone(), red, green, blue, white)); //add error checking
+    pub fn add_rgbw(&mut self, id: usize, red: u16, green: u16, blue: u16, white: u16) {
+        self.colors[id] = Some(ColorLight::rgbw(self.lights[id].clone(), red, green, blue, white)); //add error checking
     }
-    pub fn fade_in_one(&mut self, name: String, t: Duration) -> Option<Transition> {
+    pub fn fade_in_one(&mut self, id: usize, t: Duration) -> Option<Transition> {
         if let Some(ref c) = self.updater {
             let s = c.get_arc();
-            if let Some(ref mut d) = self.dimmers.get(&name) {
+            if let Some(ref mut d) = self.dimmers[id] {
                 let mut d = d.clone();
                 let t = d.fade_in(t);
                 let arc = Arc::new(AtomicBool::default());
@@ -119,7 +127,14 @@ impl Universe{
     pub fn fade_in_all(&mut self, t: Duration) -> Option<Transition> {
         if let Some(ref c) = self.updater {
             let s = c.get_arc();
-            let mut ds:Vec<Dimmer> = self.dimmers.values().cloned().collect();
+            let mut ds:Vec<Dimmer> = self.dimmers.iter()
+                .filter_map(|d| {
+                    if let &Some(ref d) = d {
+                        Some(d.clone())
+                    } else {
+                        None
+                    }
+                }).collect();
             let t = ds.iter_mut().map(|d| d.fade_in(t)).min().unwrap();
             let arc = Arc::new(AtomicBool::default());
             let arc2 = arc.clone();
@@ -143,7 +158,13 @@ impl Universe{
     }
 
     pub fn go_bo(&mut self){
-        for d in self.dimmers.values_mut(){
+        for mut d in self.dimmers.iter().filter_map(|d|{
+            if let &Some(ref d) = d {
+                Some(d.clone())
+            } else {
+                None
+            }
+        }) {
             d.black_out();
         }
         if let Some(ref u) = self.updater {

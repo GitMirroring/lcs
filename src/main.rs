@@ -22,6 +22,7 @@ extern crate gdk;
 
 use std::rc::Rc;
 use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
 
 use gtk::prelude::*;
 use gtk::{ToolButton, Button, Dialog, Box};
@@ -38,7 +39,7 @@ const ADD_LIGHT_DIALOG_SRC: &'static str=include_str!("add_light_dialog.glade");
 
 fn main() {
 
-    
+    let names: HashMap<String, usize> = HashMap::new();
     let u = Rc::new(RefCell::new(Universe::new()));
     let fullscreen = Rc::new(Cell::new(false));
     //let app;
@@ -71,13 +72,12 @@ fn main() {
         tmp_dialog.hide();
     });
 
-    /* Add light: I could create the dialog in a separate function and destroy it */
     let tmp_button: ToolButton = builder.get_object("add_light_btn").unwrap();
     let u2 = u.clone();
     let w2 = window.clone();
     let s2 = stat.clone();
     tmp_button.connect_clicked(move |_| {
-        add_light(u2.clone(), &w2, s2.clone());
+        add_light(u2.clone(), &w2, s2.clone(), &mut names);
     });
 
     
@@ -124,7 +124,7 @@ fn main() {
     
 }
 
-fn add_light(universe: Rc<RefCell<Universe>>, main_window: &ApplicationWindow, status_bar: Statusbar){
+fn add_light(universe: Rc<RefCell<Universe>>, main_window: &ApplicationWindow, status_bar: Statusbar, names: &mut HashMap<String, usize>){
 
     let builder = Builder::new();
     builder.add_from_string(ADD_LIGHT_DIALOG_SRC).unwrap();
@@ -153,9 +153,30 @@ fn add_light(universe: Rc<RefCell<Universe>>, main_window: &ApplicationWindow, s
     let num_of_chs: Adjustment = builder.get_object("adjustment2").unwrap();
     let name: Entry = builder.get_object("light_name").unwrap();
     builder.get_object::<Button>("add_light_ok").unwrap().connect_clicked(move |_| {
-        let name = name.get_text().unwrap();
+        //error[E0477]: the type `[closure@src/main.rs:156:75: 234:6 first_ch_adj:gtk::Adjustment, num_of_chs:gtk::Adjustment, name:gtk::Entry, names:&mut std::collections::HashMap<std::string::String, usize>, tmp_d:gtk::Dialog, universe:std::rc::Rc<std::cell::RefCell<lcs::dmxsystem::universe::Universe>>, status_bar:gtk::Statusbar]` does not fulfill the required lifetime
+//   --> src/main.rs:156:59
+//    |
+//156 |     builder.get_object::<Button>("add_light_ok").unwrap().connect_clicked(move |_| {
+//    |                                                           ^^^^^^^^^^^^^^^
+//    |
+//    = note: type must outlive the static lifetime
         let first_channel = first_ch_adj.get_value() as u16;
         let number_of_channels = num_of_chs.get_value() as u16;
+        let id;
+        {
+            if let Some(name) = name.get_text() {
+                if names.contains_key(&name) {
+                    //error dialog (name must be unique) and go to prev step
+                    return;
+                } else {
+                    id = names.len();
+                    names.insert(name, id);
+                }
+            } else {
+                //error dialog and go to prev step
+                return; //??
+            }
+        }
         //hide window
         //tmp_d.hide();
         //clear window
@@ -189,20 +210,26 @@ fn add_light(universe: Rc<RefCell<Universe>>, main_window: &ApplicationWindow, s
             g.attach(&decoration, 1, i, 1, 1);
             decorations.push(decoration);
         }
-        let decorations = RefCell::new(decorations);
         {
             let tmp_d = tmp_d.clone();
-            //let name = name.clone();
             ok_button.connect_clicked(move |_| {
-                for (i, decoration) in decorations.into_inner().into_iter().enumerate() {
+                let l = universe.borrow_mut().add_light(first_channel, number_of_channels);
+                for (i, decoration) in decorations.into_iter().enumerate() {
                     if let Some(string) = decoration.get_active_text() {
                         match string.as_str() {
-                            "Dimmer coarse" => universe.borrow_mut().add_dimmer(name, i as u16),
+                            "Dimmer coarse" => /* look for fine */ universe.borrow_mut().add_dimmer(id, i as u16),
+                            "Dimmer fine"   => /* look for coarse */{},
+                            "Red"           => /* look for green, blue */{},
+                            "green"         => /* look for red, blue */{},
+                            "blue"          => /* look for red, green */{},
                             &_ => {}
                         }
                     }
                 }
-                tmp_d.destroy()
+                /* at the end apply all decorations to light */
+                let contid = status_bar.get_context_id("Add light");
+                status_bar.push(contid, "Light added");
+                tmp_d.destroy();
             });
         }
         let vp = gtk::Viewport::new(None, None);
@@ -215,9 +242,6 @@ fn add_light(universe: Rc<RefCell<Universe>>, main_window: &ApplicationWindow, s
         //show window
         tmp_d.show_all();
         tmp_d.run();
-        let l = universe.borrow_mut().add_light(name, first_channel, number_of_channels);
-        let contid = status_bar.get_context_id("Add light");
-        status_bar.push(contid, format!("Light \"{}\" added", l.get_name()).as_str());
     });
 
     add_dialog.run();

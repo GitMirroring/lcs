@@ -15,6 +15,9 @@ GNU General Public License for more details.
 You should have received a copy of the GNU General Public License
 along with LCS.  If not, see <http://www.gnu.org/licenses/>. */
 
+//! This module contains the light descriptor for the simplest lights
+//! and for the  decorators.
+
 use std::iter::*;
 use std::slice::Iter;
 use std::ops::Index;
@@ -25,8 +28,9 @@ use std::vec::Vec;
 
 use dmxsystem::channel::*;
 
+/// The simplest light seen as a vector of channels
 pub struct SimpleLight{
-    name: String,
+    id: usize,
     first_ch:u16,
     needs_update: AtomicBool,
     channels: Vec<Arc<Mutex<Channel>>>
@@ -34,13 +38,13 @@ pub struct SimpleLight{
 
 impl<'a> SimpleLight{
 
-    pub fn new(name: String, first_ch: u16, number_of_chs: u16) -> SimpleLight {
+    pub fn new(id: usize, first_ch: u16, number_of_chs: u16) -> SimpleLight {
         let mut tmp_vec = Vec::with_capacity(number_of_chs as _);
         for i in (first_ch..).take(number_of_chs as _) {
             tmp_vec.push(Arc::new(Mutex::new(Channel::new(i))));
         }
         SimpleLight{
-            name: name,
+            id:id,
             first_ch: first_ch,
             needs_update: AtomicBool::default(),
             channels: tmp_vec
@@ -52,12 +56,12 @@ impl<'a> SimpleLight{
         self.needs_update.store(true, Ordering::Relaxed);
     }
 
-    pub fn get_name(&self) -> &str {
-        self.name.as_str()
-    }
-
     pub fn get_ch(&self, i:u16) -> Arc<Mutex<Channel>>{
         self.channels.index(i as usize).clone()
+    }
+
+    pub fn get_id(&self) -> usize {
+        self.id
     }
     
     pub fn is_changed(&self) -> bool {
@@ -82,6 +86,8 @@ fn ch_val(r: &Arc<Mutex<Channel>>) -> Option<ChVal>{
     }
 }
 
+/// The colored lights like RGB LED Par or also the colors settings of LED RGB Mobile heads.
+/// It is also capable of managing RGBW lights or CMY/CMYW. 
 pub struct ColorLight {
     l: Arc<SimpleLight>,
     r: Fader,
@@ -154,6 +160,8 @@ impl ColorLight {
     }
 }
 
+/// This decorator is provided for managing dimmered lights. It also supports coarse+fine dimmers.
+/// offers fade-in, fade-out and black-out functionalities.
 #[derive(Clone)]
 pub struct Dimmer {
     l: Arc<SimpleLight>,
@@ -205,6 +213,9 @@ impl Dimmer{
 
     pub fn black_out(&mut self){
         self.coarse.set_value(0);
+        if let Some(ref fine) = self.fine {
+            fine.set_value(0);
+        }
     }
 
 }
