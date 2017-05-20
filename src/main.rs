@@ -33,14 +33,23 @@ use gdk::enums::key;
 
 use lcs::dmxsystem::universe::Universe;
 
+struct State {
+    names: HashMap<String, usize>,
+    universe: Universe,
+}
+
 /* the following constants contains the glade sources as strings. Change the argument of include_str! if the path of the files changes */
 const GLADE_SRC: &'static str=include_str!("GUI.glade");
 const ADD_LIGHT_DIALOG_SRC: &'static str=include_str!("add_light_dialog.glade");
 
 fn main() {
 
-    let names: HashMap<String, usize> = HashMap::new();
-    let u = Rc::new(RefCell::new(Universe::new()));
+    //Suggestion: put application state in a struct and then Rc<RefCell<struct>>
+    //let names: Rc<RefCell<HashMap<String, usize>>> = Rc::new(RefCell::new(HashMap::new()));
+    //let u = Rc::new(RefCell::new(Universe::new()));
+    //let fullscreen = Rc::new(Cell::new(false));
+
+    let state = Rc::new(RefCell::new(State{ names: HashMap::new(), universe: Universe::new()}));
     let fullscreen = Rc::new(Cell::new(false));
     //let app;
     //if let ok(tmp) = Application::new(None::<&str>, gio::APPLICATION_FLAGS_NONE) {
@@ -73,11 +82,11 @@ fn main() {
     });
 
     let tmp_button: ToolButton = builder.get_object("add_light_btn").unwrap();
-    let u2 = u.clone();
-    let w2 = window.clone();
+    let state2 = state.clone();
     let s2 = stat.clone();
+    let w2 = window.clone();
     tmp_button.connect_clicked(move |_| {
-        add_light(u2.clone(), &w2, s2.clone(), &mut names);
+        add_light(&w2, s2.clone(), state2.clone());
     });
 
     
@@ -124,7 +133,7 @@ fn main() {
     
 }
 
-fn add_light(universe: Rc<RefCell<Universe>>, main_window: &ApplicationWindow, status_bar: Statusbar, names: &mut HashMap<String, usize>){
+fn add_light(main_window: &ApplicationWindow, status_bar: Statusbar, state: Rc<RefCell<State>>){
 
     let builder = Builder::new();
     builder.add_from_string(ADD_LIGHT_DIALOG_SRC).unwrap();
@@ -166,10 +175,11 @@ fn add_light(universe: Rc<RefCell<Universe>>, main_window: &ApplicationWindow, s
         let id;
         {
             if let Some(name) = name.get_text() {
-                if names.contains_key(&name) {
+                if state.borrow().names.contains_key(&name) {
                     //error dialog (name must be unique) and go to prev step
                     return;
                 } else {
+                    let ref mut names = state.borrow_mut().names;
                     id = names.len();
                     names.insert(name, id);
                 }
@@ -214,11 +224,11 @@ fn add_light(universe: Rc<RefCell<Universe>>, main_window: &ApplicationWindow, s
         {
             let tmp_d = tmp_d.clone();
             ok_button.connect_clicked(move |_| {
-                let l = universe.borrow_mut().add_light(first_channel, number_of_channels);
+                let l = state.borrow_mut().universe.add_light(first_channel, number_of_channels);
                 for (i, decoration) in decorations.into_iter().enumerate() {
                     if let Some(string) = decoration.get_active_text() {
                         match string.as_str() {
-                            "Dimmer coarse" => /* look for fine */ universe.borrow_mut().add_dimmer(id, i as u16),
+                            "Dimmer coarse" => /* look for fine */ state.borrow_mut().universe.add_dimmer(id, i as u16),
                             "Dimmer fine"   => /* look for coarse */{},
                             "Red"           => /* look for green, blue */{},
                             "green"         => /* look for red, blue */{},
