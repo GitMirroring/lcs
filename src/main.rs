@@ -152,8 +152,9 @@ fn add_light(universe: Rc<RefCell<Universe>>, main_window: &ApplicationWindow, s
     let first_ch_adj: Adjustment = builder.get_object("adjustment1").unwrap();
     let num_of_chs: Adjustment = builder.get_object("adjustment2").unwrap();
     let name: Entry = builder.get_object("light_name").unwrap();
-    builder.get_object::<Button>("add_light_ok").unwrap().connect_clicked(move |_| {
-        //error[E0477]: the type `[closure@src/main.rs:156:75: 234:6 first_ch_adj:gtk::Adjustment, num_of_chs:gtk::Adjustment, name:gtk::Entry, names:&mut std::collections::HashMap<std::string::String, usize>, tmp_d:gtk::Dialog, universe:std::rc::Rc<std::cell::RefCell<lcs::dmxsystem::universe::Universe>>, status_bar:gtk::Statusbar]` does not fulfill the required lifetime
+    let bttn: Button = builder.get_object("add_light_ok").unwrap();
+    bttn.connect_clicked(move |_| {
+//error[E0477]: the type `[closure@src/main.rs:156:75: 234:6 first_ch_adj:gtk::Adjustment, num_of_chs:gtk::Adjustment, name:gtk::Entry, names:&mut std::collections::HashMap<std::string::String, usize>, tmp_d:gtk::Dialog, universe:std::rc::Rc<std::cell::RefCell<lcs::dmxsystem::universe::Universe>>, status_bar:gtk::Statusbar]` does not fulfill the required lifetime
 //   --> src/main.rs:156:59
 //    |
 //156 |     builder.get_object::<Button>("add_light_ok").unwrap().connect_clicked(move |_| {
