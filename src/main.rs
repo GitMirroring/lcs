@@ -19,6 +19,7 @@ extern crate lcs;
 extern crate gtk;
 extern crate gtk_sys;
 extern crate gdk;
+extern crate ordermap;
 
 use std::rc::Rc;
 use std::cell::{Cell, RefCell};
@@ -31,10 +32,12 @@ use gtk::{Entry, Label, ComboBoxText, Orientation, Statusbar, Adjustment};
 
 use gdk::enums::key;
 
+use ordermap::OrderMap;
+
 use lcs::dmxsystem::universe::Universe;
 
 struct State {
-    names: HashMap<String, usize>,
+    names: OrderMap<String, usize>,
     universe: Universe,
 }
 
@@ -49,7 +52,7 @@ fn main() {
     //let u = Rc::new(RefCell::new(Universe::new()));
     //let fullscreen = Rc::new(Cell::new(false));
 
-    let state = Rc::new(RefCell::new(State{ names: HashMap::new(), universe: Universe::new()}));
+    let state = Rc::new(RefCell::new(State{ names: OrderMap::new(), universe: Universe::new()}));
     let fullscreen = Rc::new(Cell::new(false));
     //let app;
     //if let ok(tmp) = Application::new(None::<&str>, gio::APPLICATION_FLAGS_NONE) {
@@ -223,9 +226,12 @@ fn add_light(main_window: &ApplicationWindow, status_bar: Statusbar, state: Rc<R
         }
         {
             let tmp_d = tmp_d.clone();
+            let status_bar = status_bar.clone();
+            let state = state.clone();
+            let decorations = Rc::new(decorations);
             ok_button.connect_clicked(move |_| {
                 let l = state.borrow_mut().universe.add_light(first_channel, number_of_channels);
-                for (i, decoration) in decorations.into_iter().enumerate() {
+                for (i, decoration) in decorations.iter().enumerate() {
                     if let Some(string) = decoration.get_active_text() {
                         match string.as_str() {
                             "Dimmer coarse" => /* look for fine */ state.borrow_mut().universe.add_dimmer(id, i as u16),
