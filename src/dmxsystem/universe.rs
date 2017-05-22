@@ -35,6 +35,8 @@ use std::io::{Read, Result};
 
 use serial::posix::TTYSettings;
 
+use ordermap::OrderMap;
+
 use dmxsystem::devs::*;
 use dmxsystem::upthread::{Updater, UpThread};
 
@@ -42,6 +44,7 @@ use dmxsystem::upthread::{Updater, UpThread};
 /// is possible to control every funtionality offered by the system.
 pub struct Universe {
     //deletion can be logically handled with Option
+    names:   OrderMap<String, ()>,
     lights:  Vec<Arc<SimpleLight>>,
     colors:  Vec<Option<ColorLight>>,
     dimmers: Vec<Option<Dimmer>>,
@@ -53,6 +56,7 @@ impl Universe {
     
     pub fn new() -> Universe {
         Universe{
+            names:   OrderMap::new(),
             lights:  Vec::new(),
             colors:  Vec::new(),
             dimmers: Vec::new(),
@@ -85,13 +89,24 @@ impl Universe {
         }
     }
 
-    pub fn add_light(&mut self, first_ch: u16, number_of_channels: u16) -> Arc<SimpleLight>{
+    pub fn add_light(&mut self, name: String, first_ch: u16, number_of_channels: u16) -> usize{
+        let idx = self.names.len();
+        self.names.insert(name, ());
         let new_light = Arc::new(SimpleLight::new(self.lights.len(), first_ch, number_of_channels));
         self.lights.push(new_light.clone());
         self.dimmers.push(None);
         self.colors.push(None);
-        new_light
+        idx
     }
+
+    pub fn get_name(&self, idx:usize) -> Option<&str> {
+        self.names.get_index(idx).map(|p| p.0.as_str())
+    }
+
+    pub fn get_index(&self, name: &String) -> Option<usize> {
+        self.names.get_pair_index(name).map(|(idx, _, _)| idx)
+    }
+    
     pub fn add_dimmer(&mut self, id: usize, dimmer_ch: u16){
         let dimmer = Dimmer::new(self.lights[id].clone(), dimmer_ch);
         self.dimmers[id] = Some(dimmer); //add error checking

@@ -17,5 +17,6 @@ You should have received a copy of the GNU General Public License
 along with LCS.  If not, see <http://www.gnu.org/licenses/>. */
 
 extern crate serial;
+extern crate ordermap;
 
 pub mod dmxsystem;
