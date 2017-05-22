@@ -41,13 +41,6 @@ fn main() {
 
     let u = Rc::new(RefCell::new(Universe::new()));
     let fullscreen = Rc::new(Cell::new(false));
-
-    //let app;
-    //if let ok(tmp) = Application::new(None::<&str>, gio::APPLICATION_FLAGS_NONE) {
-    //    app = tmp;
-    //} else {
-    //    panic!("Fatal error! Unable to create Gtk Application")
-    //}
     
     if gtk::init().is_err(){
         panic!("Fatal error! Unable to initialize Graphic Interface")
@@ -154,30 +147,16 @@ fn add_light(main_window: &ApplicationWindow, status_bar: Statusbar, universe: R
     let name: Entry = builder.get_object("light_name").unwrap();
     let bttn: Button = builder.get_object("add_light_ok").unwrap();
     bttn.connect_clicked(move |_| {
-//error[E0477]: the type `[closure@src/main.rs:156:75: 234:6 first_ch_adj:gtk::Adjustment, num_of_chs:gtk::Adjustment, name:gtk::Entry, names:&mut std::collections::HashMap<std::string::String, usize>, tmp_d:gtk::Dialog, universe:std::rc::Rc<std::cell::RefCell<lcs::dmxsystem::universe::Universe>>, status_bar:gtk::Statusbar]` does not fulfill the required lifetime
-//   --> src/main.rs:156:59
-//    |
-//156 |     builder.get_object::<Button>("add_light_ok").unwrap().connect_clicked(move |_| {
-//    |                                                           ^^^^^^^^^^^^^^^
-//    |
-//    = note: type must outlive the static lifetime
         let first_channel = first_ch_adj.get_value() as u16;
         let number_of_channels = num_of_chs.get_value() as u16;
-        //let id = 0 as usize;
-        {
-            if let Some(name) = name.get_text() {
-                if let Some(_) = universe.borrow().get_index(&name) {
-                    //error dialog (name must be unique) and go to prev step
-                    return;
-                }/* else {
-                    let ref mut names = state.borrow_mut().names;
-                    id = universe.len();
-                    names.insert(name, id);
-                }*/
-            } else {
-                //error dialog and go to prev step
-                return; //??
+        if let Some(name) = name.get_text() {
+            if let Some(_) = universe.borrow().get_index(&name) {
+                //error dialog (name must be unique) and go to prev step (actually, don't go on)
+                return;
             }
+        } else {
+            //error dialog and go to prev step
+            return; //??
         }
         //hide window
         //tmp_d.hide();
