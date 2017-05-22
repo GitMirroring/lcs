@@ -37,7 +37,7 @@ use ordermap::OrderMap;
 use lcs::dmxsystem::universe::Universe;
 
 struct State {
-    names: OrderMap<String, usize>,
+    names: OrderMap<String, usize>, //put this inside universe?
     universe: Universe,
 }
 
