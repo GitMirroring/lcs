@@ -80,7 +80,7 @@ impl Universe {
   //     
   // }
 
-    pub fn start(&mut self, settings: TTYSettings){
+    pub fn start(&mut self, settings: TTYSettings ){
         self.updater = Some(Updater::set(self.lights.clone(), settings).start());
     }
     pub fn stop(&mut self){

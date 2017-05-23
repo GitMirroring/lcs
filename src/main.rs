@@ -37,6 +37,24 @@ use lcs::dmxsystem::universe::Universe;
 const GLADE_SRC: &'static str=include_str!("GUI.glade");
 const ADD_LIGHT_DIALOG_SRC: &'static str=include_str!("add_light_dialog.glade");
 
+/* The clone macro from gtk-rs */
+macro_rules! clone {
+    (@param _) => ( _ );
+    (@param $x:ident) => ( $x );
+    ($($n:ident),+ => move || $body:expr) => (
+        {
+            $( let $n = $n.clone(); )+
+            move || $body
+        }
+    );
+    ($($n:ident),+ => move |$($p:tt),+| $body:expr) => (
+        {
+            $( let $n = $n.clone(); )+
+            move |$(clone!(@param $p),)+| $body
+        }
+    );
+}
+
 fn main() {
 
     let u = Rc::new(RefCell::new(Universe::new()));
@@ -56,25 +74,23 @@ fn main() {
     /* About dialog */
     let tmp_menuitem: MenuItem = builder.get_object("about_menu").unwrap();
     let tmp_dialog: Dialog = builder.get_object("about").unwrap();
-    let tmp_d = tmp_dialog.clone();
-    tmp_dialog.connect_close(move |_|{
-        tmp_d.hide();
-    });
+    tmp_dialog.connect_close(clone!(
+        tmp_dialog => move |_|{
+            tmp_dialog.hide();
+        }
+    ));
     tmp_menuitem.connect_activate(move |_| {
         tmp_dialog.run();
         tmp_dialog.hide();
     });
 
+    /* Add light dialog */
     let tmp_button: ToolButton = builder.get_object("add_light_btn").unwrap();
-    let u2 = u.clone();
-    let s2 = stat.clone();
-    let w2 = window.clone();
-    tmp_button.connect_clicked(move |_| {
-        add_light(&w2, s2.clone(), u2.clone());
-    });
-
-    
-    //after the first time the button gets broken!
+    tmp_button.connect_clicked(clone!(
+        u, stat, window => move |_| {
+            add_light(&window, stat.clone(), u.clone());
+        }
+    ));
 
     let tmp_menuitem: MenuItem = builder.get_object("quit_menuitem").unwrap();
     tmp_menuitem.connect_activate(|_| {
@@ -83,31 +99,49 @@ fn main() {
 
     /* "splash" screen */
     let tmp_dialog: Dialog = builder.get_object("welcome").unwrap();
-    let tmp_d = tmp_dialog.clone();
-    tmp_dialog.connect_close(move |_| {
-        tmp_d.hide();
-    });
+    tmp_dialog.connect_close(clone!(
+        tmp_dialog => move |_| {
+            tmp_dialog.destroy();
+        }
+    ));
+
+    /* Start button */
+    let start_bttn: ToolButton = builder.get_object("start").unwrap();
+    start_bttn.connect_clicked(clone!(
+        u => move |_| {
+            u.borrow_mut().start(TTYSettings);
+        }
+    ));
+
+    let stop_bttn: ToolButton = builder.get_object("stop").unwrap();
+    stop_bttn.connect_clicked(clone!(
+        u => move |_| {
+            u.borrow_mut().stop();
+        }
+    ));
     
     window.connect_delete_event(|_,_| {
         gtk::main_quit();
         Inhibit(false)
     });
-    let w = window.clone();
-    window.connect_key_press_event(move |_,key| {
-        if key.get_keyval() == key::F11 {
-            if fullscreen.get() {
-                fullscreen.set(false);
-                w.unfullscreen();
-            } else {
-                fullscreen.set(true);
-                w.fullscreen();
+    
+    window.connect_key_press_event(clone!(
+        window => move |_,key| {
+            if key.get_keyval() == key::F11 {
+                if fullscreen.get() {
+                    fullscreen.set(false);
+                    window.unfullscreen();
+                } else {
+                    fullscreen.set(true);
+                    window.fullscreen();
+                }
             }
+            Inhibit(false)
         }
-        Inhibit(false)
-    });
+    ));
     window.show_all();
     tmp_dialog.run();
-    tmp_dialog.hide();
+    tmp_dialog.destroy();
 
     let contid = stat.get_context_id("Ready");
     stat.push(contid, "Ready");
@@ -126,108 +160,131 @@ fn add_light(main_window: &ApplicationWindow, status_bar: Statusbar, universe: R
 
     //add transient parent
     add_dialog.set_transient_for(Some(main_window));
-    
-    let tmp_d = add_dialog.clone();
-    add_dialog.connect_close(move |_| {
-        tmp_d.destroy();
-    });
-    let tmp_d = add_dialog.clone();
-    builder.get_object::<Button>("add_light_cancel").unwrap().connect_clicked(move |_| {
-        tmp_d.destroy();
-    });
-    let tmp_d = add_dialog.clone();
-    add_dialog.connect_delete_event(move |_,_|{
-        tmp_d.destroy();
-        Inhibit(false)
-    });
 
-    let tmp_d = add_dialog.clone();
+    //connect all possible ways to close window
+    add_dialog.connect_close(clone!(
+        add_dialog => move |_| {
+            add_dialog.destroy();
+        }
+    ));
+    builder.get_object::<Button>("add_light_cancel").unwrap().connect_clicked(clone!(
+        add_dialog => move |_| {
+            add_dialog.destroy();
+        }
+    ));
+    add_dialog.connect_delete_event(clone!(
+        add_dialog => move |_,_|{
+            add_dialog.destroy();
+            Inhibit(false)
+        }
+    ));
+
+    //connect ok button to next step
     let first_ch_adj: Adjustment = builder.get_object("adjustment1").unwrap();
     let num_of_chs: Adjustment = builder.get_object("adjustment2").unwrap();
     let name: Entry = builder.get_object("light_name").unwrap();
-    let bttn: Button = builder.get_object("add_light_ok").unwrap();
-    bttn.connect_clicked(move |_| {
-        let first_channel = first_ch_adj.get_value() as u16;
-        let number_of_channels = num_of_chs.get_value() as u16;
-        if let Some(name) = name.get_text() {
-            if let Some(_) = universe.borrow().get_index(&name) {
-                //error dialog (name must be unique) and go to prev step (actually, don't go on)
-                return;
+    let ok_bttn: Button = builder.get_object("add_light_ok").unwrap();
+    ok_bttn.connect_clicked(clone!(
+        add_dialog, builder => move |_| {
+            let first_channel = first_ch_adj.get_value() as u16;
+            let number_of_channels = num_of_chs.get_value() as u16;
+            if let Some(name) = name.get_text() {
+                if let Some(_) = universe.borrow().get_index(&name) {
+                    //error dialog (name must be unique) and go to prev step (actually, don't go on)
+                    let error_d:Dialog = builder.get_object("name_not_unique").unwrap();
+                    //connect all possible ways to close window
+                    error_d.connect_close(clone!(
+                        error_d => move |_| {
+                            error_d.hide();
+                        }
+                    ));
+                    error_d.connect_delete_event(clone!(
+                        error_d => move |_,_|{
+                            error_d.hide();
+                            Inhibit(false)
+                        }
+                    ));
+                    error_d.run();
+                    error_d.hide();
+                    return;
+                }
+            } else {
+                //error dialog and go to prev step
+                return; //??
             }
-        } else {
-            //error dialog and go to prev step
-            return; //??
-        }
-        //hide window
-        //tmp_d.hide();
-        //clear window
-        if let Some(ref child) = tmp_d.get_child(){
-            tmp_d.remove(child);
-            child.destroy();
-        }
-        //draw next phase
-        let mut decorations = Vec::with_capacity(number_of_channels as usize);
-        let g = Grid::new();
-        let b = Box::new(Orientation::Vertical, 10);
-        let butt_box = ButtonBox::new(Orientation::Horizontal);
-        let ok_button = Button::new_from_stock(gtk_sys::GTK_STOCK_OK);
-        let cancel_button = Button::new_from_stock(gtk_sys::GTK_STOCK_CANCEL);
-        {
-            let tmp_d = tmp_d.clone();
-            cancel_button.connect_clicked(move |_| {tmp_d.destroy()});
-        }
-        butt_box.add(&cancel_button);
-        butt_box.add(&ok_button);
-        butt_box.set_layout(gtk::ButtonBoxStyle::End);
-        for i in 0..number_of_channels as i32{
-            let ch_name = Label::new(Some(format!("Channel {}", i+1).as_str()));
-            g.attach(&ch_name,    0, i, 1, 1);
-            let decoration = ComboBoxText::new();
-            decoration.append_text("Dimmer coarse");
-            decoration.append_text("Dimmer fine");
-            decoration.append_text("Red");
-            decoration.append_text("Green");
-            decoration.append_text("Blue");
-            g.attach(&decoration, 1, i, 1, 1);
-            decorations.push(decoration);
-        }
-        {
-            let tmp_d = tmp_d.clone();
-            let status_bar = status_bar.clone();
-            let universe = universe.clone();
+            //hide window
+            //tmp_d.hide();
+            //clear window
+            if let Some(ref child) = add_dialog.get_child(){
+                add_dialog.remove(child);
+                child.destroy();
+            }
+            //draw next phase
+            let mut decorations = Vec::with_capacity(number_of_channels as usize);
+            let g = Grid::new();
+            let b = Box::new(Orientation::Vertical, 10);
+            let butt_box = ButtonBox::new(Orientation::Horizontal);
+            let ok_button = Button::new_from_stock(gtk_sys::GTK_STOCK_OK);
+            let cancel_button = Button::new_from_stock(gtk_sys::GTK_STOCK_CANCEL);
+            cancel_button.connect_clicked(clone!(add_dialog => move |_| {add_dialog.destroy()}));
+            butt_box.add(&cancel_button);
+            butt_box.add(&ok_button);
+            butt_box.set_layout(gtk::ButtonBoxStyle::End);
+            for i in 0..number_of_channels as i32{
+                let ch_name = Label::new(Some(format!("Channel {}", i+1).as_str()));
+                g.attach(&ch_name,    0, i, 1, 1);
+                let decoration = ComboBoxText::new();
+                decoration.append_text("Dimmer coarse");
+                decoration.append_text("Dimmer fine");
+                decoration.append_text("Red");
+                decoration.append_text("Green");
+                decoration.append_text("Blue");
+                g.attach(&decoration, 1, i, 1, 1);
+                decorations.push(decoration);
+            }
             let decorations = Rc::new(decorations);
-            let name = name.clone();
-            ok_button.connect_clicked(move |_| {
-                let l = universe.borrow_mut().add_light(name.get_text().unwrap(), first_channel, number_of_channels);
-                for (i, decoration) in decorations.iter().enumerate() {
-                    if let Some(string) = decoration.get_active_text() {
-                        match string.as_str() {
-                            "Dimmer coarse" => /* look for fine */ universe.borrow_mut().add_dimmer(l, i as u16),
-                            "Dimmer fine"   => /* look for coarse */{},
-                            "Red"           => /* look for green, blue */{},
-                            "green"         => /* look for red, blue */{},
-                            "blue"          => /* look for red, green */{},
-                            &_ => {}
+            ok_button.connect_clicked(clone!(
+                add_dialog, status_bar, universe, name => move |_| {
+                    let l = universe.borrow_mut().add_light(name.get_text().unwrap(), first_channel, number_of_channels);
+                    let mut dimmer = (None, None);
+                    let mut rgb = (None, None, None);
+                    for (i, decoration) in decorations.iter().enumerate() {
+                        if let Some(string) = decoration.get_active_text() {
+                            match string.as_str() {
+                                "Dimmer coarse" => dimmer.0 = Some(i),
+                                "Dimmer fine"   => dimmer.1 = Some(i),
+                                "Red"           => rgb.0 = Some(i),
+                                "Green"         => rgb.1 = Some(i),
+                                "Blue"          => rgb.2 = Some(i),
+                                &_ => {} /* impossible */
+                            }
                         }
                     }
+                    if rgb.0.is_some() && rgb.1.is_some() && rgb.2.is_some() {
+                        universe.borrow_mut().add_rgb(l, rgb.0.unwrap() as u16, rgb.1.unwrap() as u16, rgb.2.unwrap() as u16);
+                    } else if rgb.0.is_some() || rgb.1.is_some() || rgb.2.is_some() {
+                        /* ERROR dialog: RGB light only if all three colors are selected */
+                    }
+                    if dimmer.0.is_some() {
+                        universe.borrow_mut().add_dimmer(l, dimmer.0.unwrap() as u16);
+                    }
+                    let contid = status_bar.get_context_id("Add light");
+                    status_bar.push(contid, "Light added");
+                    add_dialog.destroy();
                 }
-                /* at the end apply all decorations to light */
-                let contid = status_bar.get_context_id("Add light");
-                status_bar.push(contid, "Light added");
-                tmp_d.destroy();
-            });
+            ));
+            let vp = gtk::Viewport::new(None, None);
+            vp.add(&g);
+            let sw = gtk::ScrolledWindow::new(None, None);
+            b.add(&vp);
+            b.add(&butt_box);
+            sw.add(&b);
+            add_dialog.add(&sw);
+            //show window
+            add_dialog.show_all();
+            add_dialog.run();
         }
-        let vp = gtk::Viewport::new(None, None);
-        vp.add(&g);
-        let sw = gtk::ScrolledWindow::new(None, None);
-        b.add(&vp);
-        b.add(&butt_box);
-        sw.add(&b);
-        tmp_d.add(&sw);
-        //show window
-        tmp_d.show_all();
-        tmp_d.run();
-    });
+    ));
 
     add_dialog.run();
 }
