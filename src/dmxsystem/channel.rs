@@ -19,15 +19,17 @@ use std::u8;
 use std::sync::{Arc, Mutex};
 
 ///A couple channel, value
+#[derive(Debug)]
 pub struct ChVal(pub u16, pub u8);
 
-#[derive(Copy, Clone)]
+#[derive(Copy, Clone, Debug)]
 enum Dir{
     Forward,
     Backward
 }
 
 ///A base channel. Can be decorated linking it from other structs.
+#[derive(Debug)]
 pub struct Channel{
     ch_num: u16,
     value: u8,
@@ -36,6 +38,7 @@ pub struct Channel{
 
 ///Adds functionality to channel. It is designed for those channels
 ///that allow sliding in some ranges with different meaning of ranges
+#[derive(Debug)]
 pub struct Segmented<'a>{
     ch: &'a Channel,
     
@@ -66,7 +69,7 @@ impl Channel {
 
 ///Adds fading functionality to channel. It is designed for channels
 ///that need fading, like dimmers, colors, movements.
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 pub struct Fader{
     ch: Arc<Mutex<Channel>>,
     target: u8,
@@ -135,6 +138,7 @@ impl Fader {
 
 ///Adds a snapping functionality to a channel. It is designed for
 ///channels that only cares about specific ranges of values 
+#[derive(Debug)]
 pub struct Snapping{
     ch: Arc<Mutex<Channel>>,
     possible_values:Vec<ChVal>,

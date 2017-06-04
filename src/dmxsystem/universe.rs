@@ -20,6 +20,7 @@ along with LCS.  If not, see <http://www.gnu.org/licenses/>. */
 
 use std::collections::{BTreeMap, HashMap};
 use std::option::Option;
+use std::result::Result;
 use std::time::Duration;
 
 use std::sync::Arc;
@@ -30,25 +31,30 @@ use std::thread::JoinHandle;
 
 use std::fs::File;
 use std::path::Path;
-use std::io::{Read, Result};
+use std::io::{Read, Result as IOResult};
 
 
 use serial::posix::TTYSettings;
 
 use ordermap::OrderMap;
 
+use theban_interval_tree::IntervalTree;
+use memrange::Range;
+
 use dmxsystem::devs::*;
 use dmxsystem::upthread::{Updater, UpThread};
 
 /// This struct is the facade of the DMS system. Through its methods
 /// is possible to control every funtionality offered by the system.
+#[derive(Debug)]
 pub struct Universe {
     //deletion can be logically handled with Option
-    names:   OrderMap<String, ()>,
-    lights:  Vec<Arc<SimpleLight>>,
-    colors:  Vec<Option<ColorLight>>,
-    dimmers: Vec<Option<Dimmer>>,
-    updater: Option<UpThread>,
+    names:    OrderMap<String, ()>,
+    used_chs: IntervalTree<usize>,
+    lights:   Vec<Arc<SimpleLight>>,
+    colors:   Vec<Option<ColorLight>>,
+    dimmers:  Vec<Option<Dimmer>>,
+    updater:  Option<UpThread>,
 }
 pub struct Transition(JoinHandle<()>, Arc<AtomicBool>);
 
@@ -56,16 +62,17 @@ impl Universe {
     
     pub fn new() -> Universe {
         Universe{
-            names:   OrderMap::new(),
-            lights:  Vec::new(),
-            colors:  Vec::new(),
-            dimmers: Vec::new(),
-            updater: None,
+            names:    OrderMap::new(),
+            used_chs: IntervalTree::new(),
+            lights:   Vec::new(),
+            colors:   Vec::new(),
+            dimmers:  Vec::new(),
+            updater:  None,
         }
     }
 
-    //lookup serde
-    pub fn load<P: AsRef<Path>>(path: P) -> Result<Universe> {
+    //lookup serde for store and load
+    pub fn load<P: AsRef<Path>>(path: P) -> IOResult<Universe> {
         let u = Self::new();
         let mut file = try!(File::open(path));
         let mut s = String::new();
@@ -75,7 +82,7 @@ impl Universe {
         }
         Ok(u)
     }
-  // pub fn save<P: AsRef<Path>>(&self, path: P) -> Result<()> {
+  // pub fn save<P: AsRef<Path>>(&self, path: P) -> IOResult<()> {
   //     let mut file = try!(File::create(path));
   //     
   // }
@@ -89,14 +96,22 @@ impl Universe {
         }
     }
 
-    pub fn add_light(&mut self, name: String, first_ch: u16, number_of_channels: u16) -> usize{
+    pub fn add_light(&mut self, name: String, first_ch: u16, number_of_channels: u16) -> Result<usize, String>{
+        println!("{:?} first_ch: {:?}, {:?} channels", name, first_ch, number_of_channels);
         let idx = self.names.len();
+        if self.names.contains_key(&name) {
+            return Err("Name not unique".to_string());
+        }
+        if self.used_chs.range(first_ch as u64,(first_ch+number_of_channels) as u64).count() > 0 {
+            return Err("Intersection of channels".to_string());
+        };
         self.names.insert(name, ());
         let new_light = Arc::new(SimpleLight::new(self.lights.len(), first_ch, number_of_channels));
+        self.used_chs.insert(Range::new(first_ch as u64,(first_ch+number_of_channels) as u64), idx);
         self.lights.push(new_light.clone());
         self.dimmers.push(None);
         self.colors.push(None);
-        idx
+        Ok(idx)
     }
 
     pub fn get_name(&self, idx:usize) -> Option<&str> {

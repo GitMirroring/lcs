@@ -35,18 +35,20 @@ use serial::SerialDevice;
 
 use dmxsystem::devs::*;
 use dmxsystem::channel::ChVal;
-
+#[derive(Debug)]
 pub struct Updater{
     devs: Vec<Arc<SimpleLight>>,
     // data for microcontroller communication
     settings: TTYSettings,
 }
 
+#[derive(Debug)]
 pub struct UpThread{
     join_handle: JoinHandle<()>,
     arc: Arc<UpThreadInternals>
 }
 
+#[derive(Debug)]
 pub struct UpThreadInternals {
     stop: AtomicBool,
     lock: Mutex<bool>,

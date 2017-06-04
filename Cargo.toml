@@ -1,6 +1,6 @@
 [package]
 name = "lcs"
-version = "0.1.0"
+version = "0.1.2"
 authors = ["gianmarco"]
 
 [[bin]]
@@ -13,3 +13,5 @@ gtk = "0.1.*"
 gdk = "0.5.*"
 gtk-sys = "0.3.*"
 ordermap = "0.2.*"
+theban_interval_tree = "0.7.*"
+memrange = "0.1.*"

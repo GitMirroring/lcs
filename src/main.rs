@@ -109,10 +109,11 @@ fn main() {
     let start_bttn: ToolButton = builder.get_object("start").unwrap();
     start_bttn.connect_clicked(clone!(
         u => move |_| {
-            u.borrow_mut().start(TTYSettings);
+//            u.borrow_mut().start(TTYSettings);
         }
     ));
 
+    /*Stop button*/
     let stop_bttn: ToolButton = builder.get_object("stop").unwrap();
     stop_bttn.connect_clicked(clone!(
         u => move |_| {
@@ -124,7 +125,8 @@ fn main() {
         gtk::main_quit();
         Inhibit(false)
     });
-    
+
+    /* F11 to go Fullscreen */
     window.connect_key_press_event(clone!(
         window => move |_,key| {
             if key.get_keyval() == key::F11 {
@@ -185,33 +187,39 @@ fn add_light(main_window: &ApplicationWindow, status_bar: Statusbar, universe: R
     let name: Entry = builder.get_object("light_name").unwrap();
     let ok_bttn: Button = builder.get_object("add_light_ok").unwrap();
     ok_bttn.connect_clicked(clone!(
-        add_dialog, builder => move |_| {
+        add_dialog, name, builder => move |_| {
             let first_channel = first_ch_adj.get_value() as u16;
             let number_of_channels = num_of_chs.get_value() as u16;
-            if let Some(name) = name.get_text() {
-                if let Some(_) = universe.borrow().get_index(&name) {
-                    //error dialog (name must be unique) and go to prev step (actually, don't go on)
-                    let error_d:Dialog = builder.get_object("name_not_unique").unwrap();
-                    //connect all possible ways to close window
-                    error_d.connect_close(clone!(
-                        error_d => move |_| {
-                            error_d.hide();
-                        }
-                    ));
-                    error_d.connect_delete_event(clone!(
-                        error_d => move |_,_|{
-                            error_d.hide();
-                            Inhibit(false)
-                        }
-                    ));
-                    error_d.run();
-                    error_d.hide();
-                    return;
+            let name = Rc::new(
+                if let Some(name) = name.get_text() {
+                    println!("{:?}", name);
+                    if let Some(_) = universe.borrow().get_index(&name) {
+                        //error dialog (name must be unique) and go to prev step (actually, don't go on)
+                        println!("Name not unique!");
+                        let error_d:Dialog = builder.get_object("name_not_unique").unwrap();
+                        //connect all possible ways to close window
+                        error_d.connect_close(clone!(
+                            error_d => move |_| {
+                                error_d.hide();
+                            }
+                        ));
+                        error_d.connect_delete_event(clone!(
+                            error_d => move |_,_|{
+                                error_d.hide();
+                                Inhibit(false)
+                            }
+                        ));
+                        error_d.run();
+                        error_d.hide();
+                        return;
+                    } else {
+                        name
+                    }
+                } else {
+                    //error dialog and go to prev step
+                    return; //??
                 }
-            } else {
-                //error dialog and go to prev step
-                return; //??
-            }
+            );
             //hide window
             //tmp_d.hide();
             //clear window
@@ -244,8 +252,7 @@ fn add_light(main_window: &ApplicationWindow, status_bar: Statusbar, universe: R
             }
             let decorations = Rc::new(decorations);
             ok_button.connect_clicked(clone!(
-                add_dialog, status_bar, universe, name => move |_| {
-                    let l = universe.borrow_mut().add_light(name.get_text().unwrap(), first_channel, number_of_channels);
+                add_dialog, status_bar, universe, name, builder => move |_| {
                     let mut dimmer = (None, None);
                     let mut rgb = (None, None, None);
                     for (i, decoration) in decorations.iter().enumerate() {
@@ -260,14 +267,56 @@ fn add_light(main_window: &ApplicationWindow, status_bar: Statusbar, universe: R
                             }
                         }
                     }
+                    if (rgb.0.is_some() || rgb.1.is_some() || rgb.2.is_some()) && (rgb.0.is_none() || rgb.1.is_none() || rgb.2.is_none()){
+                        /* ERROR dialog: RGB light only if all three colors are selected */
+                        println!("One of Red, Green, Blue missing");
+                        let error_d:Dialog = builder.get_object("rgb_without_color").unwrap();
+                        //connect all possible ways to close window
+                        error_d.connect_close(clone!(
+                            error_d => move |_| {
+                                error_d.hide();
+                            }
+                        ));
+                        error_d.connect_delete_event(clone!(
+                            error_d => move |_,_|{
+                                error_d.hide();
+                                Inhibit(false)
+                            }
+                        ));
+                        error_d.run();
+                        error_d.hide();
+                        return;
+                    }
+                    if dimmer.1.is_some() && dimmer.0.is_none() {
+                        /* ERROR dialog: fine dimmer only if coarse is present */
+                        println!("Fine without coarse!");
+                        let error_d:Dialog = builder.get_object("fine_without_coarse").unwrap();
+                        //connect all possible ways to close window
+                        error_d.connect_close(clone!(
+                            error_d => move |_| {
+                                error_d.hide();
+                            }
+                        ));
+                        error_d.connect_delete_event(clone!(
+                            error_d => move |_,_|{
+                                error_d.hide();
+                                Inhibit(false)
+                            }
+                        ));
+                        error_d.run();
+                        error_d.hide();
+                        return;
+                    }
+                    let l = universe.borrow_mut().add_light((*name).clone(), first_channel, number_of_channels).unwrap();
                     if rgb.0.is_some() && rgb.1.is_some() && rgb.2.is_some() {
                         universe.borrow_mut().add_rgb(l, rgb.0.unwrap() as u16, rgb.1.unwrap() as u16, rgb.2.unwrap() as u16);
-                    } else if rgb.0.is_some() || rgb.1.is_some() || rgb.2.is_some() {
-                        /* ERROR dialog: RGB light only if all three colors are selected */
                     }
-                    if dimmer.0.is_some() {
+                    if dimmer.0.is_some() && dimmer.1.is_some() {
+                        unimplemented!()
+                    } else if dimmer.0.is_some() {
                         universe.borrow_mut().add_dimmer(l, dimmer.0.unwrap() as u16);
                     }
+                    //println!("{:?}", universe );
                     let contid = status_bar.get_context_id("Add light");
                     status_bar.push(contid, "Light added");
                     add_dialog.destroy();

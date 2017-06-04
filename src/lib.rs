@@ -18,5 +18,7 @@ along with LCS.  If not, see <http://www.gnu.org/licenses/>. */
 
 extern crate serial;
 extern crate ordermap;
+extern crate theban_interval_tree;
+extern crate memrange;
 
 pub mod dmxsystem;

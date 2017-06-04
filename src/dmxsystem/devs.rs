@@ -29,6 +29,7 @@ use std::vec::Vec;
 use dmxsystem::channel::*;
 
 /// The simplest light seen as a vector of channels
+#[derive(Debug)]
 pub struct SimpleLight{
     id: usize,
     first_ch:u16,
@@ -88,6 +89,8 @@ fn ch_val(r: &Arc<Mutex<Channel>>) -> Option<ChVal>{
 
 /// The colored lights like RGB LED Par or also the colors settings of LED RGB Mobile heads.
 /// It is also capable of managing RGBW lights or CMY/CMYW. 
+
+#[derive(Debug)]
 pub struct ColorLight {
     l: Arc<SimpleLight>,
     r: Fader,
@@ -162,7 +165,7 @@ impl ColorLight {
 
 /// This decorator is provided for managing dimmered lights. It also supports coarse+fine dimmers.
 /// offers fade-in, fade-out and black-out functionalities.
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 pub struct Dimmer {
     l: Arc<SimpleLight>,
     coarse: Fader,
