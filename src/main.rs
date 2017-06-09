@@ -24,7 +24,7 @@ use std::rc::Rc;
 use std::cell::{Cell, RefCell};
 
 use gtk::prelude::*;
-use gtk::{ToolButton, Button, Dialog, Box};
+use gtk::{ToolButton, Button, Dialog, Box, TreeStore, TreeView};
 use gtk::{Builder, ApplicationWindow, MenuItem, Grid, ButtonBox};
 use gtk::{Entry, Label, ComboBoxText, Orientation, Statusbar, Adjustment};
 
@@ -307,7 +307,15 @@ fn add_light(main_window: &ApplicationWindow, status_bar: Statusbar, universe: R
                         error_d.hide();
                         return;
                     }
-                    let l = universe.borrow_mut().add_light((*name).clone(), first_channel, number_of_channels).unwrap();
+                    let l = 
+                        if let Ok(mayl) = universe.borrow_mut().add_light((*name).clone(), first_channel, number_of_channels) {
+                            mayl
+                        } else {
+                            /* Error dialog */
+                            println!("ERROR: maybe some light channels are intersecting?");
+                            add_dialog.destroy(); //FIXME: go to the previous step instead of destroying
+                            return;
+                        };
                     if rgb.0.is_some() && rgb.1.is_some() && rgb.2.is_some() {
                         universe.borrow_mut().add_rgb(l, rgb.0.unwrap() as u16, rgb.1.unwrap() as u16, rgb.2.unwrap() as u16);
                     }
