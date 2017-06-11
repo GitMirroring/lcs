@@ -58,7 +58,7 @@ Author: Gianmarco Garrisi
       </object>
     </child>
   </object>
-  <object class="GtkListStore" id="list_store">
+  <object class="GtkListStore" id="light_list">
     <columns>
       <!-- column-name Name -->
       <column type="gchararray"/>
@@ -350,7 +350,7 @@ Author: Gianmarco Garrisi
                     <property name="visible">True</property>
                     <property name="can_focus">True</property>
                     <property name="hexpand">True</property>
-                    <property name="model">list_store</property>
+                    <property name="model">light_list</property>
                     <property name="enable_search">False</property>
                     <child internal-child="selection">
                       <object class="GtkTreeSelection"/>
@@ -361,6 +361,7 @@ Author: Gianmarco Garrisi
                         <property name="title" translatable="yes">Name</property>
                         <property name="reorderable">True</property>
                         <property name="sort_indicator">True</property>
+                        <property name="sort_column_id">0</property>
                       </object>
                     </child>
                   </object>

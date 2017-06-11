@@ -24,8 +24,8 @@ use std::rc::Rc;
 use std::cell::{Cell, RefCell};
 
 use gtk::prelude::*;
-use gtk::{ToolButton, Button, Dialog, Box, TreeStore, TreeView};
-use gtk::{Builder, ApplicationWindow, MenuItem, Grid, ButtonBox};
+use gtk::{ToolButton, Button, Dialog, Box, TreeStore, ListStore, TreeView};
+use gtk::{Builder, ApplicationWindow, MenuItem, Grid, ButtonBox, Value};
 use gtk::{Entry, Label, ComboBoxText, Orientation, Statusbar, Adjustment};
 
 use gdk::enums::key;
@@ -84,11 +84,12 @@ fn main() {
         tmp_dialog.hide();
     });
 
+    let lights_list: ListStore = builder.get_object("light_list").unwrap();
     /* Add light dialog */
     let tmp_button: ToolButton = builder.get_object("add_light_btn").unwrap();
     tmp_button.connect_clicked(clone!(
-        u, stat, window => move |_| {
-            add_light(&window, stat.clone(), u.clone());
+        u, stat, window, lights_list => move |_| {
+            add_light(&window, stat.clone(), u.clone(), lights_list.clone());
         }
     ));
 
@@ -153,7 +154,7 @@ fn main() {
     
 }
 
-fn add_light(main_window: &ApplicationWindow, status_bar: Statusbar, universe: Rc<RefCell<Universe>>){
+fn add_light(main_window: &ApplicationWindow, status_bar: Statusbar, universe: Rc<RefCell<Universe>>, list: ListStore){
 
     let builder = Builder::new();
     builder.add_from_string(ADD_LIGHT_DIALOG_SRC).unwrap();
@@ -187,7 +188,7 @@ fn add_light(main_window: &ApplicationWindow, status_bar: Statusbar, universe: R
     let name: Entry = builder.get_object("light_name").unwrap();
     let ok_bttn: Button = builder.get_object("add_light_ok").unwrap();
     ok_bttn.connect_clicked(clone!(
-        add_dialog, name, builder => move |_| {
+        add_dialog, name, builder, list => move |_| {
             let first_channel = first_ch_adj.get_value() as u16;
             let number_of_channels = num_of_chs.get_value() as u16;
             let name = Rc::new(
@@ -252,7 +253,7 @@ fn add_light(main_window: &ApplicationWindow, status_bar: Statusbar, universe: R
             }
             let decorations = Rc::new(decorations);
             ok_button.connect_clicked(clone!(
-                add_dialog, status_bar, universe, name, builder => move |_| {
+                add_dialog, status_bar, universe, name, builder, list => move |_| {
                     let mut dimmer = (None, None);
                     let mut rgb = (None, None, None);
                     for (i, decoration) in decorations.iter().enumerate() {
@@ -327,6 +328,10 @@ fn add_light(main_window: &ApplicationWindow, status_bar: Statusbar, universe: R
                     //println!("{:?}", universe );
                     let contid = status_bar.get_context_id("Add light");
                     status_bar.push(contid, "Light added");
+                    let iter = list.append();
+                    let v = Value::from(Some(&(*name)));
+                    println!("{:?}", v);
+                    list.set_value(&iter, 0, &v);
                     add_dialog.destroy();
                 }
             ));
