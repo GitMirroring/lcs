@@ -101,12 +101,12 @@ impl Universe {
         if self.names.contains_key(&name) {
             return Err("Name not unique".to_string());
         }
-        if self.used_chs.range(first_ch as u64,(first_ch+number_of_channels) as u64).count() > 0 {
+        if self.used_chs.range(first_ch as u64,(first_ch+number_of_channels-1) as u64).count() > 0 {
             return Err("Intersection of channels".to_string());
         };
         self.names.insert(name, ());
         let new_light = Arc::new(SimpleLight::new(self.lights.len(), first_ch, number_of_channels));
-        self.used_chs.insert(Range::new(first_ch as u64,(first_ch+number_of_channels) as u64), idx);
+        self.used_chs.insert(Range::new(first_ch as u64,(first_ch+number_of_channels-1) as u64), idx);
         self.lights.push(new_light.clone());
         self.dimmers.push(None);
         self.colors.push(None);
