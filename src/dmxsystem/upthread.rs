@@ -30,8 +30,8 @@ use std::io::Write;
 
 use serial;
 use serial::prelude::*;
-use serial::posix::TTYSettings;
 use serial::SerialDevice;
+use serial::PortSettings;
 
 use dmxsystem::devs::*;
 use dmxsystem::channel::ChVal;
@@ -39,7 +39,7 @@ use dmxsystem::channel::ChVal;
 pub struct Updater{
     devs: Vec<Arc<SimpleLight>>,
     // data for microcontroller communication
-    settings: TTYSettings,
+    settings: PortSettings,
 }
 
 #[derive(Debug)]
@@ -56,7 +56,7 @@ pub struct UpThreadInternals {
 }
 
 impl Updater{
-    pub fn set(devs: Vec<Arc<SimpleLight>>, settings: TTYSettings) -> Updater{
+    pub fn set(devs: Vec<Arc<SimpleLight>>, settings: PortSettings) -> Updater{
         Updater{devs: devs, settings: settings}
     }
     pub fn start(self) -> UpThread {
@@ -72,7 +72,7 @@ impl Updater{
             let controls = arc.clone();
             thread::spawn( move || {
                 let mut port = serial::open("/dev/ttyACM0").unwrap(); //add error checking
-                port.write_settings(&self.settings);
+                port.configure(&self.settings).unwrap();
                 loop {
                     {
                         let ref stop = controls.stop;
@@ -90,7 +90,7 @@ impl Updater{
                             dev.set_updated();
                             for ChVal(ch, val) in dev.changed_ch_vals(){
                                 //send couple to microcontroller
-                                write!(&mut port, "{}c{}v", ch, val);
+                                write!(&mut port, "{}c{}v", ch, val).unwrap();
                             }
                         }
                 }
@@ -110,7 +110,7 @@ impl UpThread{
     pub fn stop(self){
         if let Ok(ut) = Arc::try_unwrap(self.arc){
             ut.stop();
-            self.join_handle.join();
+            self.join_handle.join().unwrap();
         } else {
             //log
         }

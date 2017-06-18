@@ -18,7 +18,6 @@ along with LCS.  If not, see <http://www.gnu.org/licenses/>. */
 //! This module contains the facade class for the DMX system
 //! should offer an elegant interface
 
-use std::collections::{BTreeMap, HashMap};
 use std::option::Option;
 use std::result::Result;
 use std::time::Duration;
@@ -34,7 +33,7 @@ use std::path::Path;
 use std::io::{Read, Result as IOResult};
 
 
-use serial::posix::TTYSettings;
+use serial::PortSettings;
 
 use ordermap::OrderMap;
 
@@ -87,7 +86,7 @@ impl Universe {
   //     
   // }
 
-    pub fn start(&mut self, settings: TTYSettings ){
+    pub fn start(&mut self, settings: PortSettings ){
         self.updater = Some(Updater::set(self.lights.clone(), settings).start());
     }
     pub fn stop(&mut self){

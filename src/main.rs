@@ -19,6 +19,7 @@ extern crate lcs;
 extern crate gtk;
 extern crate gtk_sys;
 extern crate gdk;
+extern crate serial;
 
 use std::rc::Rc;
 use std::cell::{Cell, RefCell};
@@ -85,6 +86,11 @@ fn main() {
     });
 
     let lights_list: ListStore = builder.get_object("light_list").unwrap();
+    let view: TreeView = builder.get_object("lights_view").unwrap();
+    let col = view.get_column(0).unwrap();
+    let renderer = gtk::CellRendererText::new();
+    col.pack_start(&renderer, true);
+    col.add_attribute(&renderer, "text", 0);
     /* Add light dialog */
     let tmp_button: ToolButton = builder.get_object("add_light_btn").unwrap();
     tmp_button.connect_clicked(clone!(
@@ -110,7 +116,7 @@ fn main() {
     let start_bttn: ToolButton = builder.get_object("start").unwrap();
     start_bttn.connect_clicked(clone!(
         u => move |_| {
-//            u.borrow_mut().start(TTYSettings);
+            u.borrow_mut().start(serial::PortSettings::default());
         }
     ));
 
