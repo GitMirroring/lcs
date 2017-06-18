@@ -86,11 +86,6 @@ fn main() {
     });
 
     let lights_list: ListStore = builder.get_object("light_list").unwrap();
-    let view: TreeView = builder.get_object("lights_view").unwrap();
-    let col = view.get_column(0).unwrap();
-    let renderer = gtk::CellRendererText::new();
-    col.pack_start(&renderer, true);
-    col.add_attribute(&renderer, "text", 0);
     /* Add light dialog */
     let tmp_button: ToolButton = builder.get_object("add_light_btn").unwrap();
     tmp_button.connect_clicked(clone!(

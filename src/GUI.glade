@@ -313,6 +313,12 @@ Author: Gianmarco Garrisi
                         <property name="reorderable">True</property>
                         <property name="sort_indicator">True</property>
                         <property name="sort_column_id">0</property>
+			<child>
+			  <object class="GtkCellRendererText" id="text_renderer" />
+			  <attributes>
+			    <attribute name="text">0</attribute>
+			  </attributes>
+			</child>
                       </object>
                     </child>
                   </object>
