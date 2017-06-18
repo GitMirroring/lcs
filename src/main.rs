@@ -25,12 +25,11 @@ use std::rc::Rc;
 use std::cell::{Cell, RefCell};
 
 use gtk::prelude::*;
-use gtk::{ToolButton, Button, Dialog, Box, TreeStore, ListStore, TreeView};
-use gtk::{Builder, ApplicationWindow, MenuItem, Grid, ButtonBox, Value};
-use gtk::{Entry, Label, ComboBoxText, Orientation, Statusbar, Adjustment};
-
-use gdk::enums::key;
-
+use gtk::{
+    ToolButton, Button, Dialog, Box, TreeStore, ListStore, TreeView,
+    Builder, ApplicationWindow, MenuItem, Grid, ButtonBox, Value,
+    Entry, Label, ComboBoxText, Orientation, Statusbar, Adjustment
+};
 
 use lcs::dmxsystem::universe::Universe;
 
@@ -85,7 +84,16 @@ fn main() {
         tmp_dialog.hide();
     });
 
+    let tmp_menuitem: MenuItem =  builder.get_object("gtk-fullscreen").unwrap();
+    tmp_menuitem.connect_activate(clone!(
+        window => move |_| {
+            toggle_fullscreen(fullscreen.clone(), window.clone());
+        }
+    ));
+    
+
     let lights_list: ListStore = builder.get_object("light_list").unwrap();
+    
     /* Add light dialog */
     let tmp_button: ToolButton = builder.get_object("add_light_btn").unwrap();
     tmp_button.connect_clicked(clone!(
@@ -128,21 +136,6 @@ fn main() {
         Inhibit(false)
     });
 
-    /* F11 to go Fullscreen */
-    window.connect_key_press_event(clone!(
-        window => move |_,key| {
-            if key.get_keyval() == key::F11 {
-                if fullscreen.get() {
-                    fullscreen.set(false);
-                    window.unfullscreen();
-                } else {
-                    fullscreen.set(true);
-                    window.fullscreen();
-                }
-            }
-            Inhibit(false)
-        }
-    ));
     window.show_all();
     tmp_dialog.run();
     tmp_dialog.destroy();
@@ -153,6 +146,16 @@ fn main() {
 
     //let l = u.add_light("Par1".to_string(), 1, 4);
     
+}
+
+fn toggle_fullscreen(fullscreen: Rc<Cell<bool>>, window: ApplicationWindow) { 
+    if fullscreen.get() {
+        fullscreen.set(false);
+        window.unfullscreen();
+    } else {
+        fullscreen.set(true);
+        window.fullscreen();
+    }
 }
 
 fn add_light(main_window: &ApplicationWindow, status_bar: Statusbar, universe: Rc<RefCell<Universe>>, list: ListStore){
