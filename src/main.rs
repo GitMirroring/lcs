@@ -23,12 +23,13 @@ extern crate serial;
 
 use std::rc::Rc;
 use std::cell::{Cell, RefCell};
+use std::error::Error;
 
 use gtk::prelude::*;
 use gtk::{
-    ToolButton, Button, Dialog, Box, TreeStore, ListStore, TreeView,
+    ToolButton, Button, Dialog, Box, TreeStore, ListStore, TreeSelection,
     Builder, ApplicationWindow, MenuItem, Grid, ButtonBox, Value,
-    Entry, Label, ComboBoxText, Orientation, Statusbar, Adjustment
+    Entry, Label, ComboBoxText, Orientation, Statusbar, Adjustment, MessageDialog
 };
 
 use lcs::dmxsystem::universe::Universe;
@@ -54,6 +55,8 @@ macro_rules! clone {
         }
     );
 }
+
+
 
 fn main() {
 
@@ -93,6 +96,13 @@ fn main() {
     
 
     let lights_list: ListStore = builder.get_object("light_list").unwrap();
+    let lights_select: TreeSelection = builder.get_object("lights_select").unwrap();
+
+//    light_select.connect_changed(clone!(
+//        => move |_| {
+//            
+//        }
+//    ));
     
     /* Add light dialog */
     let tmp_button: ToolButton = builder.get_object("add_light_btn").unwrap();
@@ -117,17 +127,50 @@ fn main() {
 
     /* Start button */
     let start_bttn: ToolButton = builder.get_object("start").unwrap();
+    let error: MessageDialog = builder.get_object("start_error").unwrap();
+    error.connect_close(clone!(
+        error => move |_| {
+            error.hide();
+        }
+    ));
+    error.connect_delete_event(clone!(
+        error => move |_,_| {
+            error.hide();
+            Inhibit(false)
+        }
+    ));
+    
     start_bttn.connect_clicked(clone!(
-        u => move |_| {
-            u.borrow_mut().start(serial::PortSettings::default());
+        u, error => move |_| {
+            if let Err(e) = u.borrow_mut().start(serial::PortSettings::default()){
+                error.set_secondary_text(Some(e.description()));
+                error.run();
+                error.hide();
+            };
         }
     ));
 
     /*Stop button*/
     let stop_bttn: ToolButton = builder.get_object("stop").unwrap();
+    let error: MessageDialog = builder.get_object("stop_error").unwrap();
+    error.connect_close(clone!(
+        error => move |_| {
+            error.hide();
+        }
+    ));
+    error.connect_delete_event(clone!(
+        error => move |_,_| {
+            error.hide();
+            Inhibit(false)
+        }
+    ));
     stop_bttn.connect_clicked(clone!(
-        u => move |_| {
-            u.borrow_mut().stop();
+        u, error => move |_| {
+            if let Err(e) = u.borrow_mut().stop() {
+                error.set_secondary_text(Some(e.as_str()));
+                error.run();
+                error.hide();
+            };
         }
     ));
     

@@ -86,12 +86,17 @@ impl Universe {
   //     
   // }
 
-    pub fn start(&mut self, settings: PortSettings ){
-        self.updater = Some(Updater::set(self.lights.clone(), settings).start());
+    pub fn start(&mut self, settings: PortSettings ) -> Result<(), ::serial::Error> {
+        let ut = Updater::set(self.lights.clone(), settings).start()?;
+        self.updater = Some(ut);
+        Ok(())
     }
-    pub fn stop(&mut self){
+    pub fn stop(&mut self) -> Result<(), String> {
         if let Some(c) = self.updater.take() {
             c.stop();
+            Ok(())
+        } else {
+            Err("System is not running".to_string())
         }
     }
 

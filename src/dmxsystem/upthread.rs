@@ -59,7 +59,7 @@ impl Updater{
     pub fn set(devs: Vec<Arc<SimpleLight>>, settings: PortSettings) -> Updater{
         Updater{devs: devs, settings: settings}
     }
-    pub fn start(self) -> UpThread {
+    pub fn start(self) -> Result<UpThread, serial::Error> {
         let arc = Arc::new(
             UpThreadInternals{
                 stop: AtomicBool::default(),
@@ -70,9 +70,9 @@ impl Updater{
         let thr =
         {
             let controls = arc.clone();
+            let mut port =  serial::open("/dev/ttyACM0")?; //add error checking
+            port.configure(&self.settings)?;
             thread::spawn( move || {
-                let mut port = serial::open("/dev/ttyACM0").unwrap(); //add error checking
-                port.configure(&self.settings).unwrap();
                 loop {
                     {
                         let ref stop = controls.stop;
@@ -96,7 +96,7 @@ impl Updater{
                 }
             })
         };
-        UpThread{join_handle:thr, arc:arc}
+        Ok(UpThread{join_handle:thr, arc:arc})
     }
 }
 
