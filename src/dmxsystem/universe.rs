@@ -130,6 +130,19 @@ impl Universe {
         let dimmer = Dimmer::new(self.lights[id].clone(), dimmer_ch);
         self.dimmers[id] = Some(dimmer); //add error checking
     }
+
+    pub fn get_light(&self, name: &String) -> Option<Arc<SimpleLight>> {
+        self.get_index(name).map(|i| { self.lights[i].clone() })
+    }
+    
+    pub fn get_light_by_idx(&self, idx: usize) -> Option<Arc<SimpleLight>> {
+        if self.lights.len() > idx {
+            Some(self.lights[idx].clone())
+        } else {
+            None
+        }
+    }
+    
     pub fn add_rgb(&mut self, id: usize, red_ch: u16, green_ch: u16, blue_ch:u16){
         self.colors[id] = Some(ColorLight::rgb(self.lights[id].clone(), red_ch, green_ch, blue_ch)); //add error checking
     }
