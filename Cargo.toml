@@ -8,10 +8,11 @@ name = "lcs"
 doc = false
 
 [dependencies]
-serial = "0.3.*"
-gtk = "0.1.*"
-gdk = "0.5.*"
-gtk-sys = "0.3.*"
-ordermap = "0.2.*"
-theban_interval_tree = "0.7.*"
-memrange = "0.1.*"
+serial = "0.3"
+gtk = "0.1"
+gdk = "0.5"
+gtk-sys = "0.3"
+ordermap = "0.2"
+theban_interval_tree = "0.7"
+memrange = "0.1"
+quick-error = "1.2"
