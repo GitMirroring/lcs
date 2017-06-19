@@ -353,7 +353,7 @@ Author: Gianmarco Garrisi
               </packing>
             </child>
             <child>
-              <object class="GtkGrid">
+              <object class="GtkGrid" id="right_grid">
                 <property name="visible">True</property>
                 <property name="can_focus">False</property>
                 <child>

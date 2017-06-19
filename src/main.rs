@@ -97,12 +97,17 @@ fn main() {
 
     let lights_list: ListStore = builder.get_object("light_list").unwrap();
     let lights_select: TreeSelection = builder.get_object("lights_select").unwrap();
-
-//    light_select.connect_changed(clone!(
-//        => move |_| {
-//            
-//        }
-//    ));
+    let grid: Grid = builder.get_object("right_grid").unwrap();
+    
+    lights_select.connect_changed(clone!(
+        grid, u => move |ls| {
+            let (rows, tm) = ls.get_selected_rows();
+            if rows.len() == 1 {
+                let name: String = tm.get_value(&(tm.get_iter(&rows[0]).unwrap()), 0).get().unwrap();
+                let light = u.borrow().get_light(&name);
+            }
+        }
+    ));
     
     /* Add light dialog */
     let tmp_button: ToolButton = builder.get_object("add_light_btn").unwrap();
