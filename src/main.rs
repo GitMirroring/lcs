@@ -29,13 +29,14 @@ use gtk::prelude::*;
 use gtk::{
     ToolButton, Button, Dialog, Box, TreeStore, ListStore, TreeSelection,
     Builder, ApplicationWindow, MenuItem, Grid, ButtonBox, Value,
-    Entry, Label, ComboBoxText, Orientation, Statusbar, Adjustment, MessageDialog,
-    Scale, Paned
+    Entry, Label, ComboBoxText, Orientation, Statusbar, Adjustment,
+    MessageDialog, Scale, Paned
 };
 
 use lcs::dmxsystem::universe::Universe;
 
-/* the following constants contains the glade sources as strings. Change the argument of include_str! if the path of the files changes */
+/* the following constants contains the glade sources as strings.
+Change the argument of include_str! if the path of the files changes */
 const GLADE_SRC: &'static str=include_str!("GUI.glade");
 const ADD_LIGHT_DIALOG_SRC: &'static str=include_str!("add_light_dialog.glade");
 const ELEMENTS_PER_ROW: u16 = 8;
@@ -47,13 +48,13 @@ macro_rules! clone {
     ($($n:ident),+ => move || $body:expr) => (
         {
             $( let $n = $n.clone(); )+
-            move || $body
+                move || $body
         }
     );
     ($($n:ident),+ => move |$($p:tt),+| $body:expr) => (
         {
             $( let $n = $n.clone(); )+
-            move |$(clone!(@param $p),)+| $body
+                move |$(clone!(@param $p),)+| $body
         }
     );
 }
@@ -64,8 +65,9 @@ fn main() {
 
     let u = Rc::new(RefCell::new(Universe::new()));
     let fullscreen = Rc::new(Cell::new(false));
-    let sliders_cache: Rc<RefCell<HashMap<String, Grid>>> = Rc::new(RefCell::new(HashMap::new()));
-    
+    let sliders_cache: Rc<RefCell<HashMap<String, Grid>>> =
+        Rc::new(RefCell::new(HashMap::new()));
+
     if gtk::init().is_err(){
         panic!("Fatal error! Unable to initialize Graphic Interface")
     }
@@ -96,13 +98,15 @@ fn main() {
             toggle_fullscreen(fullscreen.clone(), window.clone());
         }
     ));
-    
+
 
     let lights_list: ListStore = builder.get_object("light_list").unwrap();
-    let lights_select: TreeSelection = builder.get_object("lights_select").unwrap();
+    let lights_select: TreeSelection =
+        builder.get_object("lights_select").unwrap();
     let paned: Paned = builder.get_object("paned").unwrap();
 
-    /* when in the side pane a light is selected, show a slider for each channel */
+    /* when in the side pane a light is selected,
+    show a slider for each channel */
     /* then add caching to avoid creating new slider objects every time */
     /* then add color selection for rgb lights, etc...  */
     /* Too long, should be in a separate function */
@@ -110,10 +114,12 @@ fn main() {
         u, paned, sliders_cache => move |ls| {
             let (rows, tm) = ls.get_selected_rows();
             if rows.len() == 1 {
-                let name: String = tm.get_value(&(tm.get_iter(&rows[0]).unwrap()), 0)
+                let name: String =
+                    tm.get_value(&(tm.get_iter(&rows[0]).unwrap()), 0)
                     .get().unwrap();
                 let mut grid =
-                    if let Some(grid) = sliders_cache.borrow_mut().get(name.as_str()) {
+                    if let Some(grid) =
+                    sliders_cache.borrow_mut().get(name.as_str()) {
                         Some(grid.clone())
                     } else {
                         None
@@ -121,18 +127,25 @@ fn main() {
                 if grid == None {
                     let g = Grid::new();
                     let light = u.borrow().get_light(&name).unwrap();
+                    let id = light.get_id();
                     let n = light.get_number_of_chs();
-                    for i in 0..n {
+                    let start = light.get_first_ch();
+                    for i in start..start+n {
                         // add sliders to the grid
-                        let s = Scale::new_with_range(Orientation::Vertical, 0.0, 255.0, 1.0);
+                        let s =
+                            Scale::new_with_range(Orientation::Vertical,
+                                                  0.0, 255.0, 1.0);
                         s.set_inverted(true);
-                        // when a value is changed, change the value from the universe
+                        // when a value is changed,
+                        // change the value from the universe
                         s.connect_change_value(clone!(
-                            u => move |s,_,value| {
+                            u => move |_,_,value| {
+                                u.borrow_mut().set(id, i, value as u8);
                                 Inhibit(false)
                             }
                         ));
-                        g.attach(&s, (i % ELEMENTS_PER_ROW) as i32, (i / ELEMENTS_PER_ROW) as i32, 1, 1);
+                        g.attach(&s, (i % ELEMENTS_PER_ROW) as i32,
+                                 (i / ELEMENTS_PER_ROW) as i32, 1, 1);
                     }
                     sliders_cache.borrow_mut().insert(name.clone(), g.clone());
                     grid = Some(g);
@@ -150,7 +163,8 @@ fn main() {
     ));
 
     /* BlackOut Button */
-    // TODO: when scenes will be available, create a temporary scene and remember the state,
+    // TODO: when scenes will be available,
+    // create a temporary scene and remember the state,
     // so that, when black out is deactivated, the previous state is restored
     // a toggle button could be used
     let bo_bttn: ToolButton = builder.get_object("black_out").unwrap();
@@ -159,7 +173,7 @@ fn main() {
             u.borrow_mut().go_bo();
         }
     ));
-    
+
     /* Add light dialog */
     let tmp_button: ToolButton = builder.get_object("add_light_btn").unwrap();
     tmp_button.connect_clicked(clone!(
@@ -195,14 +209,15 @@ fn main() {
             Inhibit(false)
         }
     ));
-    
+
     start_bttn.connect_clicked(clone!(
         u, error => move |_| {
-            if let Err(e) = u.borrow_mut().start(serial::PortSettings::default()){
-                error.set_secondary_text(Some(e.description()));
-                error.run();
-                error.hide();
-            };
+            if let Err(e) = u.borrow_mut()
+                .start(serial::PortSettings::default()){
+                    error.set_secondary_text(Some(e.description()));
+                    error.run();
+                    error.hide();
+                };
         }
     ));
 
@@ -229,7 +244,7 @@ fn main() {
             };
         }
     ));
-    
+
     window.connect_delete_event(|_,_| {
         gtk::main_quit();
         Inhibit(false)
@@ -244,10 +259,10 @@ fn main() {
     gtk::main();
 
     //let l = u.add_light("Par1".to_string(), 1, 4);
-    
+
 }
 
-fn toggle_fullscreen(fullscreen: Rc<Cell<bool>>, window: ApplicationWindow) { 
+fn toggle_fullscreen(fullscreen: Rc<Cell<bool>>, window: ApplicationWindow) {
     if fullscreen.get() {
         fullscreen.set(false);
         window.unfullscreen();
@@ -257,8 +272,10 @@ fn toggle_fullscreen(fullscreen: Rc<Cell<bool>>, window: ApplicationWindow) {
     }
 }
 
-fn add_light(main_window: &ApplicationWindow, status_bar: Statusbar, universe: Rc<RefCell<Universe>>, list: ListStore){
-
+fn add_light(main_window: &ApplicationWindow,
+             status_bar: Statusbar,
+             universe: Rc<RefCell<Universe>>,
+             list: ListStore){
     let builder = Builder::new();
     builder.add_from_string(ADD_LIGHT_DIALOG_SRC).unwrap();
 
@@ -273,11 +290,12 @@ fn add_light(main_window: &ApplicationWindow, status_bar: Statusbar, universe: R
             add_dialog.destroy();
         }
     ));
-    builder.get_object::<Button>("add_light_cancel").unwrap().connect_clicked(clone!(
-        add_dialog => move |_| {
-            add_dialog.destroy();
-        }
-    ));
+    builder.get_object::<Button>("add_light_cancel").unwrap()
+        .connect_clicked(clone!(
+            add_dialog => move |_| {
+                add_dialog.destroy();
+            }
+        ));
     add_dialog.connect_delete_event(clone!(
         add_dialog => move |_,_|{
             add_dialog.destroy();
@@ -298,9 +316,11 @@ fn add_light(main_window: &ApplicationWindow, status_bar: Statusbar, universe: R
                 if let Some(name) = name.get_text() {
                     println!("{:?}", name);
                     if let Some(_) = universe.borrow().get_index(&name) {
-                        //error dialog (name must be unique) and go to prev step (actually, don't go on)
+                        //error dialog (name must be unique) and
+                        // go to prev step (actually, don't go on)
                         println!("Name not unique!");
-                        let error_d:Dialog = builder.get_object("name_not_unique").unwrap();
+                        let error_d:Dialog =
+                            builder.get_object("name_not_unique").unwrap();
                         //connect all possible ways to close window
                         error_d.connect_close(clone!(
                             error_d => move |_| {
@@ -332,18 +352,22 @@ fn add_light(main_window: &ApplicationWindow, status_bar: Statusbar, universe: R
                 child.destroy();
             }
             //draw next phase
-            let mut decorations = Vec::with_capacity(number_of_channels as usize);
+            let mut decorations =
+                Vec::with_capacity(number_of_channels as usize);
             let g = Grid::new();
             let b = Box::new(Orientation::Vertical, 10);
             let butt_box = ButtonBox::new(Orientation::Horizontal);
             let ok_button = Button::new_from_stock(gtk_sys::GTK_STOCK_OK);
-            let cancel_button = Button::new_from_stock(gtk_sys::GTK_STOCK_CANCEL);
-            cancel_button.connect_clicked(clone!(add_dialog => move |_| {add_dialog.destroy()}));
+            let cancel_button =
+                Button::new_from_stock(gtk_sys::GTK_STOCK_CANCEL);
+            cancel_button.connect_clicked(
+                clone!(add_dialog => move |_| {add_dialog.destroy()}));
             butt_box.add(&cancel_button);
             butt_box.add(&ok_button);
             butt_box.set_layout(gtk::ButtonBoxStyle::End);
             for i in 0..number_of_channels as i32{
-                let ch_name = Label::new(Some(format!("Channel {}", i+1).as_str()));
+                let ch_name =
+                    Label::new(Some(format!("Channel {}", i+1).as_str()));
                 g.attach(&ch_name,    0, i, 1, 1);
                 let decoration = ComboBoxText::new();
                 decoration.append_text("Dimmer coarse");
@@ -356,87 +380,110 @@ fn add_light(main_window: &ApplicationWindow, status_bar: Statusbar, universe: R
             }
             let decorations = Rc::new(decorations);
             ok_button.connect_clicked(clone!(
-                add_dialog, status_bar, universe, name, builder, list => move |_| {
-                    let mut dimmer = (None, None);
-                    let mut rgb = (None, None, None);
-                    for (i, decoration) in decorations.iter().enumerate() {
-                        if let Some(string) = decoration.get_active_text() {
-                            match string.as_str() {
-                                "Dimmer coarse" => dimmer.0 = Some(i),
-                                "Dimmer fine"   => dimmer.1 = Some(i),
-                                "Red"           => rgb.0 = Some(i),
-                                "Green"         => rgb.1 = Some(i),
-                                "Blue"          => rgb.2 = Some(i),
-                                &_ => {} /* impossible */
+                add_dialog, status_bar, universe, name, builder, list =>
+                    move |_| {
+                        let mut dimmer = (None, None);
+                        let mut rgb = (None, None, None);
+                        for (i, decoration) in decorations.iter().enumerate() {
+                            if let Some(string) = decoration.get_active_text() {
+                                match string.as_str() {
+                                    "Dimmer coarse" => dimmer.0 = Some(i),
+                                    "Dimmer fine"   => dimmer.1 = Some(i),
+                                    "Red"           => rgb.0 = Some(i),
+                                    "Green"         => rgb.1 = Some(i),
+                                    "Blue"          => rgb.2 = Some(i),
+                                    &_ => {} /* impossible */
+                                }
                             }
                         }
-                    }
-                    if (rgb.0.is_some() || rgb.1.is_some() || rgb.2.is_some()) && (rgb.0.is_none() || rgb.1.is_none() || rgb.2.is_none()){
-                        /* ERROR dialog: RGB light only if all three colors are selected */
-                        println!("One of Red, Green, Blue missing");
-                        let error_d:Dialog = builder.get_object("rgb_without_color").unwrap();
-                        //connect all possible ways to close window
-                        error_d.connect_close(clone!(
-                            error_d => move |_| {
-                                error_d.hide();
-                            }
-                        ));
-                        error_d.connect_delete_event(clone!(
-                            error_d => move |_,_|{
-                                error_d.hide();
-                                Inhibit(false)
-                            }
-                        ));
-                        error_d.run();
-                        error_d.hide();
-                        return;
-                    }
-                    if dimmer.1.is_some() && dimmer.0.is_none() {
-                        /* ERROR dialog: fine dimmer only if coarse is present */
-                        println!("Fine without coarse!");
-                        let error_d:Dialog = builder.get_object("fine_without_coarse").unwrap();
-                        //connect all possible ways to close window
-                        error_d.connect_close(clone!(
-                            error_d => move |_| {
-                                error_d.hide();
-                            }
-                        ));
-                        error_d.connect_delete_event(clone!(
-                            error_d => move |_,_|{
-                                error_d.hide();
-                                Inhibit(false)
-                            }
-                        ));
-                        error_d.run();
-                        error_d.hide();
-                        return;
-                    }
-                    let l = 
-                        if let Ok(mayl) = universe.borrow_mut().add_light((*name).clone(), first_channel, number_of_channels) {
+                        if (rgb.0.is_some() ||
+                            rgb.1.is_some() ||
+                            rgb.2.is_some()) &&
+                            (rgb.0.is_none() ||
+                             rgb.1.is_none() ||
+                             rgb.2.is_none())
+                        {
+                            /* ERROR dialog:
+                            RGB light only if all three colors are selected */
+                            println!("One of Red, Green, Blue missing");
+                            let error_d:Dialog =
+                                builder.get_object("rgb_without_color")
+                                .unwrap();
+                            //connect all possible ways to close window
+                            error_d.connect_close(clone!(
+                                error_d => move |_| {
+                                    error_d.hide();
+                                }
+                            ));
+                            error_d.connect_delete_event(clone!(
+                                error_d => move |_,_|{
+                                    error_d.hide();
+                                    Inhibit(false)
+                                }
+                            ));
+                            error_d.run();
+                            error_d.hide();
+                            return;
+                        }
+                        if dimmer.1.is_some() && dimmer.0.is_none() {
+                            /* ERROR dialog:
+                            fine dimmer only if coarse is present */
+                            println!("Fine without coarse!");
+                            let error_d:Dialog =
+                                builder.get_object("fine_without_coarse")
+                                .unwrap();
+                            //connect all possible ways to close window
+                            error_d.connect_close(clone!(
+                                error_d => move |_| {
+                                    error_d.hide();
+                                }
+                            ));
+                            error_d.connect_delete_event(clone!(
+                                error_d => move |_,_|{
+                                    error_d.hide();
+                                    Inhibit(false)
+                                }
+                            ));
+                            error_d.run();
+                            error_d.hide();
+                            return;
+                        }
+                        let l =
+                            if let Ok(mayl) = universe.borrow_mut()
+                            .add_light((*name).clone(),
+                                       first_channel, number_of_channels)
+                        {
                             mayl
                         } else {
                             /* Error dialog */
                             println!("ERROR: maybe some light channels are intersecting?");
-                            add_dialog.destroy(); //FIXME: go to the previous step instead of destroying
+                            add_dialog.destroy();
+                            //FIXME: go to previous step instead of destroying
                             return;
                         };
-                    if rgb.0.is_some() && rgb.1.is_some() && rgb.2.is_some() {
-                        universe.borrow_mut().add_rgb(l, rgb.0.unwrap() as u16, rgb.1.unwrap() as u16, rgb.2.unwrap() as u16);
+                        if rgb.0.is_some() &&
+                            rgb.1.is_some() &&
+                            rgb.2.is_some() {
+                                universe.borrow_mut()
+                                    .add_rgb(l, rgb.0.unwrap() as u16,
+                                             rgb.1.unwrap() as u16,
+                                             rgb.2.unwrap() as u16);
+                            }
+                        if dimmer.0.is_some() && dimmer.1.is_some() {
+                            unimplemented!()
+                        } else if dimmer.0.is_some() {
+                            universe.borrow_mut()
+                                .add_dimmer(l, dimmer.0.unwrap() as u16);
+                        }
+                        //println!("{:?}", universe );
+                        let contid = status_bar.get_context_id("Add light");
+                        status_bar.push(contid, "Light added");
+                        let iter = list.append();
+                        let v = Value::from(Some(&(*name)));
+                        println!("{:?}", v);
+                        list.set_value(&iter, 0, &v);
+                        add_dialog.destroy();
                     }
-                    if dimmer.0.is_some() && dimmer.1.is_some() {
-                        unimplemented!()
-                    } else if dimmer.0.is_some() {
-                        universe.borrow_mut().add_dimmer(l, dimmer.0.unwrap() as u16);
-                    }
-                    //println!("{:?}", universe );
-                    let contid = status_bar.get_context_id("Add light");
-                    status_bar.push(contid, "Light added");
-                    let iter = list.append();
-                    let v = Value::from(Some(&(*name)));
-                    println!("{:?}", v);
-                    list.set_value(&iter, 0, &v);
-                    add_dialog.destroy();
-                }
             ));
             let vp = gtk::Viewport::new(None, None);
             vp.add(&g);
