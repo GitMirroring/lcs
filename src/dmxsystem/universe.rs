@@ -41,6 +41,7 @@ use theban_interval_tree::IntervalTree;
 use memrange::Range;
 
 use dmxsystem::devs::*;
+use dmxsystem::channel::*;
 use dmxsystem::upthread::{Updater, UpThread};
 
 /// This struct is the facade of the DMS system. Through its methods
@@ -83,14 +84,16 @@ impl Universe {
         }
         Ok(u)
     }
-    
+
   // pub fn save<P: AsRef<Path>>(&self, path: P) -> IOResult<()> {
   //     let mut file = try!(File::create(path));
   //     
   // }
 
-    /// Sets and starts the updater thread that performs the communication to the DMX line
-    pub fn start(&mut self, settings: PortSettings ) -> Result<(), ::serial::Error> {
+    /// Sets and starts the updater thread that performs
+    /// the communication to the DMX line
+    pub fn start(&mut self, settings: PortSettings )
+                 -> Result<(), ::serial::Error> {
         let ut = Updater::set(self.lights.clone(), settings).start()?;
         self.updater = Some(ut);
         Ok(())
@@ -107,18 +110,25 @@ impl Universe {
     }
 
     /// Add a light to the system
-    pub fn add_light(&mut self, name: String, first_ch: u16, number_of_channels: u16) -> Result<usize, String>{
-        println!("{:?} first_ch: {:?}, {:?} channels", name, first_ch, number_of_channels);
+    pub fn add_light(&mut self, name: String, first_ch: u16
+                     , number_of_channels: u16) -> Result<usize, String>{
+        println!("{:?} first_ch: {:?}, {:?} channels",
+                 name, first_ch, number_of_channels);
         let idx = self.names.len();
         if self.names.contains_key(&name) {
             return Err("Name not unique".to_string());
         }
-        if self.used_chs.range(first_ch as u64,(first_ch+number_of_channels-1) as u64).count() > 0 {
-            return Err("Intersection of channels".to_string());
-        };
+        if self.used_chs
+            .range(first_ch as u64,(first_ch+number_of_channels-1) as u64)
+            .count() > 0 {
+                return Err("Intersection of channels".to_string());
+            };
         self.names.insert(name, ());
-        let new_light = Arc::new(SimpleLight::new(self.lights.len(), first_ch, number_of_channels));
-        self.used_chs.insert(Range::new(first_ch as u64,(first_ch+number_of_channels-1) as u64), idx);
+        let new_light = Arc::new(
+            SimpleLight::new(self.lights.len(), first_ch, number_of_channels));
+        self.used_chs.insert(
+            Range::new(first_ch as u64,(first_ch+number_of_channels-1) as u64),
+            idx);
         self.lights.push(new_light.clone());
         self.dimmers.push(None);
         self.colors.push(None);
@@ -131,12 +141,12 @@ impl Universe {
     }
 
     /// Get the index of the light identified by the provided name
-    pub fn get_index(&self, name: &String) -> Option<usize> {
+    pub fn get_index(&self, name: &str) -> Option<usize> {
         self.names.get_pair_index(name).map(|(idx, _, _)| idx)
     }
 
     /// Get the light identified by the provided name
-    pub fn get_light(&self, name: &String) -> Option<Arc<SimpleLight>> {
+    pub fn get_light(&self, name: &str) -> Option<Arc<SimpleLight>> {
         self.get_index(name).map(|i| { self.lights[i].clone() })
     }
 
@@ -155,18 +165,33 @@ impl Universe {
         self.dimmers[id] = Some(dimmer); //add error checking
     }
 
-    /// Add an RGB color on the light at the provided index  
-    pub fn add_rgb(&mut self, id: usize, red_ch: u16, green_ch: u16, blue_ch:u16){
-        self.colors[id] = Some(ColorLight::rgb(self.lights[id].clone(), red_ch, green_ch, blue_ch)); //add error checking
+    /// Add an RGB color on the light at the provided index
+    pub fn add_rgb(&mut self, id: usize,
+                   red_ch: u16, green_ch: u16, blue_ch:u16){
+        self.colors[id] = Some(
+            ColorLight::rgb(self.lights[id].clone(), red_ch, green_ch, blue_ch)
+        ); //add error checking
     }
 
     /// Add an RGBW color on the light at the provided index
-    pub fn add_rgbw(&mut self, id: usize, red: u16, green: u16, blue: u16, white: u16) {
-        self.colors[id] = Some(ColorLight::rgbw(self.lights[id].clone(), red, green, blue, white)); //add error checking
+    pub fn add_rgbw(&mut self, id: usize
+                    , red: u16, green: u16, blue: u16, white: u16) {
+        self.colors[id] = Some(
+            ColorLight::rgbw(self.lights[id].clone(), red, green, blue, white)
+        ); //add error checking
     }
 
-    /// Start a transition for a fade-in of the dimmered light whose identifies is provided. `t` is the `Duration` of the full transition.
-    pub fn fade_in_one(&mut self, id: usize, t: Duration) -> Option<Transition> {
+    pub fn set(&mut self, id: usize, ch: u16, val: u8){
+        self.lights[id].set(ChVal(ch, val));
+        if let Some(ref c) = self.updater {
+            c.update();
+        }
+    }
+
+    /// Start a fade-in transition of the dimmered light whose id is provided.
+    /// `t` is the `Duration` of the full transition.
+    pub fn fade_in_one(&mut self, id: usize, t: Duration)
+                       -> Option<Transition> {
         if let Some(ref c) = self.updater {
             let s = c.get_arc();
             if let Some(ref mut d) = self.dimmers[id] {
@@ -188,7 +213,8 @@ impl Universe {
         None
     }
 
-    /// Start a transition for a fade-in of all the dimmered lights together. `t` is the `Duration` of the full transition.
+    /// Start a fade-in transition of all the dimmered lights together.
+    /// `t` is the `Duration` of the full transition.
     pub fn fade_in_all(&mut self, t: Duration) -> Option<Transition> {
         if let Some(ref c) = self.updater {
             let s = c.get_arc();
@@ -240,6 +266,8 @@ impl Universe {
 }
 
 impl Drop for Universe {
+    /// `drop`s this universe and stops
+    /// the associated updater thread if present.
     fn drop(&mut self){
         if let Some(a) = self.updater.take() {
             a.stop();
