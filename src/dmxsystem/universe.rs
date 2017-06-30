@@ -58,7 +58,8 @@ pub struct Universe {
 pub struct Transition(JoinHandle<()>, Arc<AtomicBool>);
 
 impl Universe {
-    
+
+    /// Create a new, default universe
     pub fn new() -> Universe {
         Universe{
             names:    OrderMap::new(),
@@ -71,6 +72,7 @@ impl Universe {
     }
 
     //lookup serde for store and load
+    /// Load a universe from a file
     pub fn load<P: AsRef<Path>>(path: P) -> IOResult<Universe> {
         let u = Self::new();
         let mut file = try!(File::open(path));
@@ -81,16 +83,20 @@ impl Universe {
         }
         Ok(u)
     }
+    
   // pub fn save<P: AsRef<Path>>(&self, path: P) -> IOResult<()> {
   //     let mut file = try!(File::create(path));
   //     
   // }
 
+    /// Sets and starts the updater thread that performs the communication to the DMX line
     pub fn start(&mut self, settings: PortSettings ) -> Result<(), ::serial::Error> {
         let ut = Updater::set(self.lights.clone(), settings).start()?;
         self.updater = Some(ut);
         Ok(())
     }
+
+    /// Stops the updater thread
     pub fn stop(&mut self) -> Result<(), String> {
         if let Some(c) = self.updater.take() {
             c.stop();
@@ -100,6 +106,7 @@ impl Universe {
         }
     }
 
+    /// Add a light to the system
     pub fn add_light(&mut self, name: String, first_ch: u16, number_of_channels: u16) -> Result<usize, String>{
         println!("{:?} first_ch: {:?}, {:?} channels", name, first_ch, number_of_channels);
         let idx = self.names.len();
@@ -118,23 +125,22 @@ impl Universe {
         Ok(idx)
     }
 
+    /// Get the stored name for the light identifier provided
     pub fn get_name(&self, idx:usize) -> Option<&str> {
         self.names.get_index(idx).map(|p| p.0.as_str())
     }
 
+    /// Get the index of the light identified by the provided name
     pub fn get_index(&self, name: &String) -> Option<usize> {
         self.names.get_pair_index(name).map(|(idx, _, _)| idx)
     }
-    
-    pub fn add_dimmer(&mut self, id: usize, dimmer_ch: u16){
-        let dimmer = Dimmer::new(self.lights[id].clone(), dimmer_ch);
-        self.dimmers[id] = Some(dimmer); //add error checking
-    }
 
+    /// Get the light identified by the provided name
     pub fn get_light(&self, name: &String) -> Option<Arc<SimpleLight>> {
         self.get_index(name).map(|i| { self.lights[i].clone() })
     }
-    
+
+    /// Get the light at the provided index
     pub fn get_light_by_idx(&self, idx: usize) -> Option<Arc<SimpleLight>> {
         if self.lights.len() > idx {
             Some(self.lights[idx].clone())
@@ -142,13 +148,24 @@ impl Universe {
             None
         }
     }
-    
+
+    /// Add a coarse dimmer on the light at the provided index
+    pub fn add_dimmer(&mut self, id: usize, dimmer_ch: u16){
+        let dimmer = Dimmer::new(self.lights[id].clone(), dimmer_ch);
+        self.dimmers[id] = Some(dimmer); //add error checking
+    }
+
+    /// Add an RGB color on the light at the provided index  
     pub fn add_rgb(&mut self, id: usize, red_ch: u16, green_ch: u16, blue_ch:u16){
         self.colors[id] = Some(ColorLight::rgb(self.lights[id].clone(), red_ch, green_ch, blue_ch)); //add error checking
     }
+
+    /// Add an RGBW color on the light at the provided index
     pub fn add_rgbw(&mut self, id: usize, red: u16, green: u16, blue: u16, white: u16) {
         self.colors[id] = Some(ColorLight::rgbw(self.lights[id].clone(), red, green, blue, white)); //add error checking
     }
+
+    /// Start a transition for a fade-in of the dimmered light whose identifies is provided. `t` is the `Duration` of the full transition.
     pub fn fade_in_one(&mut self, id: usize, t: Duration) -> Option<Transition> {
         if let Some(ref c) = self.updater {
             let s = c.get_arc();
@@ -171,6 +188,7 @@ impl Universe {
         None
     }
 
+    /// Start a transition for a fade-in of all the dimmered lights together. `t` is the `Duration` of the full transition.
     pub fn fade_in_all(&mut self, t: Duration) -> Option<Transition> {
         if let Some(ref c) = self.updater {
             let s = c.get_arc();
@@ -204,6 +222,7 @@ impl Universe {
         None
     }
 
+    /// Turns off all the dimmered lights istantly
     pub fn go_bo(&mut self){
         for mut d in self.dimmers.iter().filter_map(|d|{
             if let &Some(ref d) = d {
@@ -229,6 +248,7 @@ impl Drop for Universe {
 }
 
 impl Transition{
+    /// Stop a started transition istantly
     pub fn stop(self){
         self.1.store(true, Ordering::Relaxed);
         self.0.join().unwrap();

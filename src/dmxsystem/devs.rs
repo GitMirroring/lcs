@@ -57,8 +57,16 @@ impl<'a> SimpleLight{
         self.needs_update.store(true, Ordering::Relaxed);
     }
 
+    pub fn get_first_ch(&self) -> u16 {
+        self.first_ch
+    }
+
+    pub fn get_number_of_chs(&self) -> u16 {
+        self.channels.len() as u16
+    }
+
     pub fn get_ch(&self, i:u16) -> Arc<Mutex<Channel>>{
-        self.channels.index(i as usize).clone()
+        self.channels[i as usize].clone()
     }
 
     pub fn get_id(&self) -> usize {

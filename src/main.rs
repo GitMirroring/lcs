@@ -18,18 +18,19 @@ along with LCS.  If not, see <http://www.gnu.org/licenses/>. */
 extern crate lcs;
 extern crate gtk;
 extern crate gtk_sys;
-extern crate gdk;
 extern crate serial;
 
 use std::rc::Rc;
 use std::cell::{Cell, RefCell};
 use std::error::Error;
+use std::collections::HashMap;
 
 use gtk::prelude::*;
 use gtk::{
     ToolButton, Button, Dialog, Box, TreeStore, ListStore, TreeSelection,
     Builder, ApplicationWindow, MenuItem, Grid, ButtonBox, Value,
-    Entry, Label, ComboBoxText, Orientation, Statusbar, Adjustment, MessageDialog
+    Entry, Label, ComboBoxText, Orientation, Statusbar, Adjustment, MessageDialog,
+    Scale, Paned
 };
 
 use lcs::dmxsystem::universe::Universe;
@@ -37,6 +38,7 @@ use lcs::dmxsystem::universe::Universe;
 /* the following constants contains the glade sources as strings. Change the argument of include_str! if the path of the files changes */
 const GLADE_SRC: &'static str=include_str!("GUI.glade");
 const ADD_LIGHT_DIALOG_SRC: &'static str=include_str!("add_light_dialog.glade");
+const ELEMENTS_PER_ROW: u16 = 8;
 
 /* The clone macro from gtk-rs */
 macro_rules! clone {
@@ -62,6 +64,7 @@ fn main() {
 
     let u = Rc::new(RefCell::new(Universe::new()));
     let fullscreen = Rc::new(Cell::new(false));
+    let sliders_cache: Rc<RefCell<HashMap<String, Grid>>> = Rc::new(RefCell::new(HashMap::new()));
     
     if gtk::init().is_err(){
         panic!("Fatal error! Unable to initialize Graphic Interface")
@@ -97,15 +100,63 @@ fn main() {
 
     let lights_list: ListStore = builder.get_object("light_list").unwrap();
     let lights_select: TreeSelection = builder.get_object("lights_select").unwrap();
-    let grid: Grid = builder.get_object("right_grid").unwrap();
-    
+    let paned: Paned = builder.get_object("paned").unwrap();
+
+    /* when in the side pane a light is selected, show a slider for each channel */
+    /* then add caching to avoid creating new slider objects every time */
+    /* then add color selection for rgb lights, etc...  */
+    /* Too long, should be in a separate function */
     lights_select.connect_changed(clone!(
-        grid, u => move |ls| {
+        u, paned, sliders_cache => move |ls| {
             let (rows, tm) = ls.get_selected_rows();
             if rows.len() == 1 {
-                let name: String = tm.get_value(&(tm.get_iter(&rows[0]).unwrap()), 0).get().unwrap();
-                let light = u.borrow().get_light(&name);
+                let name: String = tm.get_value(&(tm.get_iter(&rows[0]).unwrap()), 0)
+                    .get().unwrap();
+                let mut grid =
+                    if let Some(grid) = sliders_cache.borrow_mut().get(name.as_str()) {
+                        Some(grid.clone())
+                    } else {
+                        None
+                    };
+                if grid == None {
+                    let g = Grid::new();
+                    let light = u.borrow().get_light(&name).unwrap();
+                    let n = light.get_number_of_chs();
+                    for i in 0..n {
+                        // add sliders to the grid
+                        let s = Scale::new_with_range(Orientation::Vertical, 0.0, 255.0, 1.0);
+                        s.set_inverted(true);
+                        // when a value is changed, change the value from the universe
+                        s.connect_change_value(clone!(
+                            u => move |s,_,value| {
+                                Inhibit(false)
+                            }
+                        ));
+                        g.attach(&s, (i % ELEMENTS_PER_ROW) as i32, (i / ELEMENTS_PER_ROW) as i32, 1, 1);
+                    }
+                    sliders_cache.borrow_mut().insert(name.clone(), g.clone());
+                    grid = Some(g);
+                };
+                let grid = grid.unwrap();
+                if let Some(old_grid) = paned.get_child2(){
+                    paned.remove(&old_grid);
+                }
+                paned.add2(&grid);
+                grid.set_column_homogeneous(true);
+                grid.set_row_homogeneous(true);
+                grid.show_all();
             }
+        }
+    ));
+
+    /* BlackOut Button */
+    // TODO: when scenes will be available, create a temporary scene and remember the state,
+    // so that, when black out is deactivated, the previous state is restored
+    // a toggle button could be used
+    let bo_bttn: ToolButton = builder.get_object("black_out").unwrap();
+    bo_bttn.connect_clicked(clone!(
+        u => move |_| {
+            u.borrow_mut().go_bo();
         }
     ));
     
