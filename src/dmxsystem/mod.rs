@@ -20,3 +20,5 @@ pub mod channel;
 pub mod devs;
 pub mod universe;
 pub mod upthread;
+
+pub use dmxsystem::universe::Universe;

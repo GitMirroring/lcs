@@ -80,14 +80,14 @@ impl Universe {
         let mut s = String::new();
         try!(file.read_to_string(&mut s));
         for l in s.lines(){
-            
+
         }
         Ok(u)
     }
 
   // pub fn save<P: AsRef<Path>>(&self, path: P) -> IOResult<()> {
   //     let mut file = try!(File::create(path));
-  //     
+  //
   // }
 
     /// Sets and starts the updater thread that performs
@@ -112,8 +112,12 @@ impl Universe {
     /// Add a light to the system
     pub fn add_light(&mut self, name: String, first_ch: u16
                      , number_of_channels: u16) -> Result<usize, String>{
-        println!("{:?} first_ch: {:?}, {:?} channels",
-                 name, first_ch, number_of_channels);
+        // println!("{:?} first_ch: {:?}, {:?} channels",
+        //          name, first_ch, number_of_channels);
+        if self.updater.is_some() {
+            return Err("System started.
+It's not allowed to change the configuration".to_string());
+        }
         let idx = self.names.len();
         if self.names.contains_key(&name) {
             return Err("Name not unique".to_string());
@@ -181,6 +185,8 @@ impl Universe {
         ); //add error checking
     }
 
+    /// Sets the value of a channel of a light
+    /// and wakes up the updater, if any.
     pub fn set(&mut self, id: usize, ch: u16, val: u8){
         self.lights[id].set(ChVal(ch, val));
         if let Some(ref c) = self.updater {
