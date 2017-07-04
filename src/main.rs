@@ -33,7 +33,7 @@ use gtk::{
     MessageDialog, Scale, Paned
 };
 
-use lcs::dmxsystem::universe::Universe;
+use lcs::dmxsystem::Universe;
 
 /* the following constants contains the glade sources as strings.
 Change the argument of include_str! if the path of the files changes */
@@ -109,56 +109,10 @@ fn main() {
     show a slider for each channel */
     /* then add caching to avoid creating new slider objects every time */
     /* then add color selection for rgb lights, etc...  */
-    /* Too long, should be in a separate function */
     lights_select.connect_changed(clone!(
         u, paned, sliders_cache => move |ls| {
-            let (rows, tm) = ls.get_selected_rows();
-            if rows.len() == 1 {
-                let name: String =
-                    tm.get_value(&(tm.get_iter(&rows[0]).unwrap()), 0)
-                    .get().unwrap();
-                let mut grid =
-                    if let Some(grid) =
-                    sliders_cache.borrow_mut().get(name.as_str()) {
-                        Some(grid.clone())
-                    } else {
-                        None
-                    };
-                if grid == None {
-                    let g = Grid::new();
-                    let light = u.borrow().get_light(&name).unwrap();
-                    let id = light.get_id();
-                    let n = light.get_number_of_chs();
-                    let start = light.get_first_ch();
-                    for i in start..start+n {
-                        // add sliders to the grid
-                        let s =
-                            Scale::new_with_range(Orientation::Vertical,
-                                                  0.0, 255.0, 1.0);
-                        s.set_inverted(true);
-                        // when a value is changed,
-                        // change the value from the universe
-                        s.connect_change_value(clone!(
-                            u => move |_,_,value| {
-                                u.borrow_mut().set(id, i, value as u8);
-                                Inhibit(false)
-                            }
-                        ));
-                        g.attach(&s, (i % ELEMENTS_PER_ROW) as i32,
-                                 (i / ELEMENTS_PER_ROW) as i32, 1, 1);
-                    }
-                    sliders_cache.borrow_mut().insert(name.clone(), g.clone());
-                    grid = Some(g);
-                };
-                let grid = grid.unwrap();
-                if let Some(old_grid) = paned.get_child2(){
-                    paned.remove(&old_grid);
-                }
-                paned.add2(&grid);
-                grid.set_column_homogeneous(true);
-                grid.set_row_homogeneous(true);
-                grid.show_all();
-            }
+            light_selected(ls.clone(), u.clone(),
+                           paned.clone(), sliders_cache.clone());
         }
     ));
 
@@ -269,6 +223,55 @@ fn toggle_fullscreen(fullscreen: Rc<Cell<bool>>, window: ApplicationWindow) {
     } else {
         fullscreen.set(true);
         window.fullscreen();
+    }
+}
+
+fn light_selected(ls: TreeSelection, u: Rc<RefCell<Universe>>, paned: Paned,
+                  sliders_cache: Rc<RefCell<HashMap<String, Grid>>>){
+    let (rows, tm) = ls.get_selected_rows();
+    if rows.len() == 1 {
+        let name: String =
+            tm.get_value(&(tm.get_iter(&rows[0]).unwrap()), 0).get().unwrap();
+        let mut grid =
+            if let Some(grid) = sliders_cache.borrow_mut().get(name.as_str()) {
+                Some(grid.clone())
+            } else {
+                None
+            };
+        if grid == None {
+            let g = Grid::new();
+            let light = u.borrow().get_light(&name).unwrap();
+            let id = light.get_id();
+            let n = light.get_number_of_chs();
+            let start = light.get_first_ch();
+            for i in start..start+n {
+                // add sliders to the grid
+                let s =
+                    Scale::new_with_range(Orientation::Vertical,
+                                          0.0, 255.0, 1.0);
+                s.set_inverted(true);
+                // when a value is changed,
+                // change the value from the universe
+                s.connect_change_value(clone!(
+                    u => move |_,_,value| {
+                        u.borrow_mut().set(id, i, value as u8);
+                        Inhibit(false)
+                    }
+                ));
+                g.attach(&s, (i % ELEMENTS_PER_ROW) as i32,
+                         (i / ELEMENTS_PER_ROW) as i32, 1, 1);
+            }
+            sliders_cache.borrow_mut().insert(name.clone(), g.clone());
+            grid = Some(g);
+        };
+        let grid = grid.unwrap();
+        if let Some(old_grid) = paned.get_child2(){
+            paned.remove(&old_grid);
+        }
+        paned.add2(&grid);
+        grid.set_column_homogeneous(true);
+        grid.set_row_homogeneous(true);
+        grid.show_all();
     }
 }
 
