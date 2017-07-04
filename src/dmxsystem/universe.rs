@@ -219,6 +219,36 @@ It's not allowed to change the configuration".to_string());
         None
     }
 
+    /// Start a fade-in transition of some of the dimmered lights together.
+    /// `t` is the `Duration` of the full transition.
+    /// `ids` is a slice containing the ids of all the dimmers to fade.
+    pub fn fade_in_some(&mut self, ids: &[usize], t: Duration)
+                        -> Option<Transition> {
+        if let Some(ref c) = self.updater {
+            let s = c.get_arc();
+            let mut ds:Vec<Dimmer> = ids.iter().filter_map(|i| self.dimmers[*i].clone()).collect();
+            let t = ds.iter_mut().map(|d| d.fade_in(t)).min().unwrap();
+            let arc = Arc::new(AtomicBool::default());
+            let arc2 = arc.clone();
+            return Some(Transition(thread::spawn( move || {
+                let mut cond = true;
+                while cond {
+                    cond = false;
+                    for mut d in ds.iter_mut() {
+                        if d.fade_step() == true {
+                            cond = true;
+                        }
+                    }
+                    thread::sleep(t);
+                    if arc2.load(Ordering::Relaxed) == true {
+                        break;
+                    }
+                }
+            }), arc))
+        }
+        None
+    }
+
     /// Start a fade-in transition of all the dimmered lights together.
     /// `t` is the `Duration` of the full transition.
     pub fn fade_in_all(&mut self, t: Duration) -> Option<Transition> {
@@ -233,6 +263,96 @@ It's not allowed to change the configuration".to_string());
                     }
                 }).collect();
             let t = ds.iter_mut().map(|d| d.fade_in(t)).min().unwrap();
+            let arc = Arc::new(AtomicBool::default());
+            let arc2 = arc.clone();
+            return Some(Transition(thread::spawn( move || {
+                let mut cond = true;
+                while cond {
+                    cond = false;
+                    for mut d in ds.iter_mut() {
+                        if d.fade_step() == true {
+                            cond = true;
+                        }
+                    }
+                    thread::sleep(t);
+                    if arc2.load(Ordering::Relaxed) == true {
+                        break;
+                    }
+                }
+            }), arc))
+        }
+        None
+    }
+
+    /// Start a fade-in transition of the dimmered light whose id is provided.
+    /// `t` is the `Duration` of the full transition.
+    pub fn fade_out_one(&mut self, id:usize, t:Duration)
+                        -> Option<Transition>{
+        if let Some(ref c) = self.updater {
+            let s = c.get_arc();
+            if let Some(ref mut d) = self.dimmers[id] {
+                let mut d = d.clone();
+                let t = d.fade_out(t);
+                let arc = Arc::new(AtomicBool::default());
+                let arc2 = arc.clone();
+                return Some(Transition(thread::spawn( move || {
+                    while d.fade_step(){
+                        s.update();
+                        thread::sleep(t);
+                        if arc2.load(Ordering::Relaxed) == true {
+                            break;
+                        }
+                    }
+                }), arc))
+            }
+        }
+        None
+    }
+
+    /// Start a fade-out transition of some of the dimmered lights together.
+    /// `t` is the `Duration` of the full transition.
+    /// `ids` is a slice containing the ids of all the dimmers to fade.
+    pub fn fade_out_some(&mut self, ids: &[usize], t: Duration)
+                        -> Option<Transition> {
+        if let Some(ref c) = self.updater {
+            let s = c.get_arc();
+            let mut ds:Vec<Dimmer> = ids.iter().filter_map(|i| self.dimmers[*i].clone()).collect();
+            let t = ds.iter_mut().map(|d| d.fade_out(t)).min().unwrap();
+            let arc = Arc::new(AtomicBool::default());
+            let arc2 = arc.clone();
+            return Some(Transition(thread::spawn( move || {
+                let mut cond = true;
+                while cond {
+                    cond = false;
+                    for mut d in ds.iter_mut() {
+                        if d.fade_step() == true {
+                            cond = true;
+                        }
+                    }
+                    thread::sleep(t);
+                    if arc2.load(Ordering::Relaxed) == true {
+                        break;
+                    }
+                }
+            }), arc))
+        }
+        None
+    }
+
+    /// Start a fade-out transition of all the dimmered lights together.
+    /// `t` is the `Duration` of the full transition.
+    pub fn fade_out_all(&mut self, t: Duration) -> Option<Transition> {
+        if let Some(ref c) = self.updater {
+            let s = c.get_arc();
+            let mut ds:Vec<Dimmer> = self.dimmers.iter()
+                .filter_map(|d| {
+                    if let &Some(ref d) = d {
+                        Some(d.clone())
+                    } else {
+                        None
+                    }
+                }).collect();
+            let t = ds.iter_mut().map(|d| d.fade_out(t)).min().unwrap();
             let arc = Arc::new(AtomicBool::default());
             let arc2 = arc.clone();
             return Some(Transition(thread::spawn( move || {
