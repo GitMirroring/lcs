@@ -34,6 +34,7 @@ use gtk::{
 };
 
 use lcs::dmxsystem::Universe;
+use lcs::Cache;
 
 /* the following constants contains the glade sources as strings.
 Change the argument of include_str! if the path of the files changes */
@@ -59,14 +60,12 @@ macro_rules! clone {
     );
 }
 
-
-
 fn main() {
 
     let u = Rc::new(RefCell::new(Universe::new()));
     let fullscreen = Rc::new(Cell::new(false));
-    let sliders_cache: Rc<RefCell<HashMap<String, Grid>>> =
-        Rc::new(RefCell::new(HashMap::new()));
+    let sliders_cache: Rc<RefCell<Cache<String, Grid>>> =
+        Rc::new(RefCell::new(Cache::new(16, lcs::cache::CachingPolicy::LeastFrequentlyUsed)));
 
     if gtk::init().is_err(){
         panic!("Fatal error! Unable to initialize Graphic Interface")
@@ -107,7 +106,6 @@ fn main() {
 
     /* when in the side pane a light is selected,
     show a slider for each channel */
-    /* then add caching to avoid creating new slider objects every time */
     /* then add color selection for rgb lights, etc...  */
     lights_select.connect_changed(clone!(
         u, paned, sliders_cache => move |ls| {
@@ -227,7 +225,7 @@ fn toggle_fullscreen(fullscreen: Rc<Cell<bool>>, window: ApplicationWindow) {
 }
 
 fn light_selected(ls: TreeSelection, u: Rc<RefCell<Universe>>, paned: Paned,
-                  sliders_cache: Rc<RefCell<HashMap<String, Grid>>>){
+                  sliders_cache: Rc<RefCell<Cache<String, Grid>>>){
     let (rows, tm) = ls.get_selected_rows();
     if rows.len() == 1 {
         let name: String =
@@ -258,8 +256,8 @@ fn light_selected(ls: TreeSelection, u: Rc<RefCell<Universe>>, paned: Paned,
                         Inhibit(false)
                     }
                 ));
-                g.attach(&s, (i % ELEMENTS_PER_ROW) as i32,
-                         (i / ELEMENTS_PER_ROW) as i32, 1, 1);
+                g.attach(&s, ((i-start) % ELEMENTS_PER_ROW) as i32,
+                         ((i-start) / ELEMENTS_PER_ROW) as i32, 1, 1);
             }
             sliders_cache.borrow_mut().insert(name.clone(), g.clone());
             grid = Some(g);

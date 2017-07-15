@@ -20,5 +20,9 @@ extern crate serial;
 extern crate ordermap;
 extern crate theban_interval_tree;
 extern crate memrange;
+extern crate priority_queue;
 
 pub mod dmxsystem;
+pub mod cache;
+
+pub use cache::Cache;
