@@ -30,11 +30,11 @@ use gtk::{
     ToolButton, Button, Dialog, Box, TreeStore, ListStore, TreeSelection,
     Builder, ApplicationWindow, MenuItem, Grid, ButtonBox, Value,
     Entry, Label, ComboBoxText, Orientation, Statusbar, Adjustment,
-    MessageDialog, Scale, Paned
+    MessageDialog, Scale, Paned, Notebook
 };
 
 use lcs::dmxsystem::Universe;
-use lcs::Cache;
+use lcs::cache::{Cache, CachingPolicy};
 
 /* the following constants contains the glade sources as strings.
 Change the argument of include_str! if the path of the files changes */
@@ -64,8 +64,9 @@ fn main() {
 
     let u = Rc::new(RefCell::new(Universe::new()));
     let fullscreen = Rc::new(Cell::new(false));
-    let sliders_cache: Rc<RefCell<Cache<String, Grid>>> =
-        Rc::new(RefCell::new(Cache::new(16, lcs::cache::CachingPolicy::LeastFrequentlyUsed)));
+    let sliders_cache: Rc<RefCell<Cache<String, Notebook>>> =
+        Rc::new(RefCell::new(Cache::new(16,
+                                        CachingPolicy::LeastFrequentlyUsed)));
 
     if gtk::init().is_err(){
         panic!("Fatal error! Unable to initialize Graphic Interface")
@@ -225,18 +226,19 @@ fn toggle_fullscreen(fullscreen: Rc<Cell<bool>>, window: ApplicationWindow) {
 }
 
 fn light_selected(ls: TreeSelection, u: Rc<RefCell<Universe>>, paned: Paned,
-                  sliders_cache: Rc<RefCell<Cache<String, Grid>>>){
+                  sliders_cache: Rc<RefCell<Cache<String, Notebook>>>){
     let (rows, tm) = ls.get_selected_rows();
     if rows.len() == 1 {
         let name: String =
             tm.get_value(&(tm.get_iter(&rows[0]).unwrap()), 0).get().unwrap();
-        let mut grid =
-            if let Some(grid) = sliders_cache.borrow_mut().get(name.as_str()) {
-                Some(grid.clone())
+        let mut nb =
+            if let Some(nb) = sliders_cache.borrow_mut().get(name.as_str()) {
+                Some(nb.clone())
             } else {
                 None
             };
-        if grid == None {
+        if nb == None {
+            let noteb = Notebook::new();
             let g = Grid::new();
             let light = u.borrow().get_light(&name).unwrap();
             let id = light.get_id();
@@ -259,17 +261,18 @@ fn light_selected(ls: TreeSelection, u: Rc<RefCell<Universe>>, paned: Paned,
                 g.attach(&s, ((i-start) % ELEMENTS_PER_ROW) as i32,
                          ((i-start) / ELEMENTS_PER_ROW) as i32, 1, 1);
             }
-            sliders_cache.borrow_mut().insert(name.clone(), g.clone());
-            grid = Some(g);
+            g.set_column_homogeneous(true);
+            g.set_row_homogeneous(true);
+            noteb.append_page(&g, Some(&Label::new("Raw channels")));
+            sliders_cache.borrow_mut().insert(name.clone(), noteb.clone());
+            nb = Some(noteb);
         };
-        let grid = grid.unwrap();
-        if let Some(old_grid) = paned.get_child2(){
-            paned.remove(&old_grid);
+        let nb = nb.unwrap();
+        if let Some(old_nb) = paned.get_child2(){
+            paned.remove(&old_nb);
         }
-        paned.add2(&grid);
-        grid.set_column_homogeneous(true);
-        grid.set_row_homogeneous(true);
-        grid.show_all();
+        paned.add2(&nb);
+        nb.show_all();
     }
 }
 
