@@ -20,7 +20,6 @@ along with LCS.  If not, see <http://www.gnu.org/licenses/>. */
 
 use std::iter::*;
 use std::slice::Iter;
-use std::ops::Index;
 use std::time::Duration;
 use std::sync::{Arc, Mutex};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -98,7 +97,7 @@ fn ch_val(r: &Arc<Mutex<Channel>>) -> Option<ChVal>{
 /// The colored lights like RGB LED Par or also the colors settings of LED RGB Mobile heads.
 /// It is also capable of managing RGBW lights or CMY/CMYW. 
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct ColorLight {
     l: Arc<SimpleLight>,
     r: Fader,

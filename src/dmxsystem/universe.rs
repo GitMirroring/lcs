@@ -194,6 +194,18 @@ It's not allowed to change the configuration".to_string());
         }
     }
 
+    /// Returns true if the light identified by its id
+    /// has a dimmer channel
+    pub fn is_dimmered(&self, id: usize) -> bool {
+        self.dimmers[id].is_some()
+    }
+
+    /// Returns true if the light identified by its id
+    /// has color channels
+    pub fn is_colored(&self, id:usize) -> bool {
+        self.colors[id].is_some()
+    }
+    
     /// Start a fade-in transition of the dimmered light whose id is provided.
     /// `t` is the `Duration` of the full transition.
     pub fn fade_in_one(&mut self, id: usize, t: Duration)
@@ -239,6 +251,7 @@ It's not allowed to change the configuration".to_string());
                             cond = true;
                         }
                     }
+                    s.update();
                     thread::sleep(t);
                     if arc2.load(Ordering::Relaxed) == true {
                         break;
@@ -274,6 +287,7 @@ It's not allowed to change the configuration".to_string());
                             cond = true;
                         }
                     }
+                    s.update();
                     thread::sleep(t);
                     if arc2.load(Ordering::Relaxed) == true {
                         break;
@@ -299,7 +313,7 @@ It's not allowed to change the configuration".to_string());
                     while d.fade_step(){
                         s.update();
                         thread::sleep(t);
-                        if arc2.load(Ordering::Relaxed) == true {
+                        if arc2.load(Ordering::Relaxed) {
                             break;
                         }
                     }
@@ -325,12 +339,13 @@ It's not allowed to change the configuration".to_string());
                 while cond {
                     cond = false;
                     for mut d in ds.iter_mut() {
-                        if d.fade_step() == true {
+                        if d.fade_step() {
                             cond = true;
                         }
                     }
+                    s.update();
                     thread::sleep(t);
-                    if arc2.load(Ordering::Relaxed) == true {
+                    if arc2.load(Ordering::Relaxed){
                         break;
                     }
                 }
@@ -360,12 +375,13 @@ It's not allowed to change the configuration".to_string());
                 while cond {
                     cond = false;
                     for mut d in ds.iter_mut() {
-                        if d.fade_step() == true {
+                        if d.fade_step(){
                             cond = true;
                         }
                     }
+                    s.update();
                     thread::sleep(t);
-                    if arc2.load(Ordering::Relaxed) == true {
+                    if arc2.load(Ordering::Relaxed) {
                         break;
                     }
                 }
@@ -373,6 +389,119 @@ It's not allowed to change the configuration".to_string());
         }
         None
     }
+
+    ///Set the color of the light identified by id
+    pub fn set_color_one(&mut self, id:usize, red: u8, green: u8, blue:u8) {
+        self.colors[id].as_mut().unwrap().set_color(red, green, blue);
+    }
+
+    ///Set the color of the lights identified by the id's in the provided slice.
+    pub fn set_color_some(&mut self, ids: &[usize], red: u8, green: u8, blue:u8) {
+        for id in ids {
+            self.colors[*id].as_mut().unwrap().set_color(red, green, blue);
+        }
+    }
+
+    //Set the color of all the color lights in the universe
+    pub fn set_color_all(&mut self, red: u8, green: u8, blue:u8){
+        for mut c in self.colors.iter_mut().filter_map(|a| {
+            if let &mut Some(ref mut b) = a {
+                Some(b)
+            } else {
+                None
+            }
+        }) {
+            c.set_color(red, green, blue);
+        }
+    }
+  
+    ///Set the color of the light identified by id
+    pub fn fade_color_one(&mut self, id:usize, red: u8, green: u8, blue:u8, t: Duration)
+                          -> Option<Transition> {
+        if let Some(ref c) = self.updater {
+            let s = c.get_arc();
+            if let Some(ref mut c) = self.colors[id] {
+                let mut c = c.clone();
+                let t = c.fade_to_color(red, green, blue, t);
+                let arc = Arc::new(AtomicBool::default());
+                let arc2 = arc.clone();
+                return Some(Transition(thread::spawn(move || {
+                    while c.fade_step() {
+                        s.update();
+                        thread::sleep(t);
+                        if arc2.load(Ordering::Relaxed) {
+                            break;
+                        }
+                    }
+                }), arc))
+            }
+        }
+        None
+    }
+
+    ///Set the color of the lights identified by the id's in the provided slice.
+    pub fn fade_color_some(&mut self, ids: &[usize], red: u8, green: u8, blue:u8, t: Duration)
+                           -> Option<Transition> {
+        if let Some(ref c) = self.updater {
+            let s = c.get_arc();
+            let mut cs:Vec<ColorLight> = ids.iter().filter_map(|i| self.colors[*i].clone()).collect();
+            let t = cs.iter_mut().map(|c| c.fade_to_color(red, green, blue, t)).min().unwrap();
+            let arc = Arc::new(AtomicBool::default());
+            let arc2 = arc.clone();
+            return Some(Transition(thread::spawn(move || {
+                let mut cond = true;
+                while cond {
+                    cond = false;
+                    for mut c in cs.iter_mut() {
+                        if c.fade_step() {
+                            cond = true;
+                        }
+                    }
+                    s.update();
+                    thread::sleep(t);
+                    if arc2.load(Ordering::Relaxed) {
+                        break;
+                    }
+                }
+            }), arc))
+        }
+        None
+    }
+
+    //Set the color of all the color lights in the universe
+    pub fn fade_color_all(&mut self, red: u8, green: u8, blue:u8, t: Duration)
+                          -> Option<Transition> {
+        if let Some(ref c)  = self.updater {
+            let s = c.get_arc();
+            let mut cs:Vec<ColorLight> = self.colors.iter().filter_map(|a| {
+                if let &Some(ref b) = a {
+                    Some(b.clone())
+                } else {
+                    None
+                }
+            }).collect();
+            let t = cs.iter_mut().map(|c| c.fade_to_color(red, green, blue, t)).min().unwrap();
+            let arc = Arc::new(AtomicBool::default());
+            let arc2 = arc.clone();
+            return Some(Transition(thread::spawn( move || {
+                let mut cond = true;
+                while cond {
+                    cond = false;
+                    for mut c in cs.iter_mut() {
+                        if c.fade_step() {
+                            cond = true;
+                        }
+                    }
+                    s.update();
+                    thread::sleep(t);
+                    if arc2.load(Ordering::Relaxed) {
+                        break;
+                    }
+                }
+            }), arc))
+        }
+        None
+    }  
 
     /// Turns off all the dimmered lights istantly
     pub fn go_bo(&mut self){

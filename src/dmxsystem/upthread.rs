@@ -30,7 +30,6 @@ use std::io::Write;
 
 use serial;
 use serial::prelude::*;
-use serial::SerialDevice;
 use serial::PortSettings;
 
 use dmxsystem::devs::*;
