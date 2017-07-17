@@ -17,20 +17,20 @@ along with LCS.  If not, see <http://www.gnu.org/licenses/>. */
 
 extern crate lcs;
 extern crate gtk;
-extern crate gtk_sys;
 extern crate serial;
 
 use std::rc::Rc;
 use std::cell::{Cell, RefCell};
 use std::error::Error;
-use std::collections::HashMap;
+use std::time::Duration;
 
 use gtk::prelude::*;
 use gtk::{
-    ToolButton, Button, Dialog, Box, TreeStore, ListStore, TreeSelection,
+    ToolButton, Button, Dialog, Box, ListStore, TreeSelection,
     Builder, ApplicationWindow, MenuItem, Grid, ButtonBox, Value,
     Entry, Label, ComboBoxText, Orientation, Statusbar, Adjustment,
-    MessageDialog, Scale, Paned, Notebook
+    MessageDialog, Scale, Paned, Notebook, ColorChooserWidget,
+    SpinButton, ToggleButton
 };
 
 use lcs::dmxsystem::Universe;
@@ -261,9 +261,60 @@ fn light_selected(ls: TreeSelection, u: Rc<RefCell<Universe>>, paned: Paned,
                 g.attach(&s, ((i-start) % ELEMENTS_PER_ROW) as i32,
                          ((i-start) / ELEMENTS_PER_ROW) as i32, 1, 1);
             }
+            noteb.append_page(&g, Some(&Label::new("Raw channels")));
             g.set_column_homogeneous(true);
             g.set_row_homogeneous(true);
-            noteb.append_page(&g, Some(&Label::new("Raw channels")));
+            if u.borrow().is_colored(id) {
+                let gbox = Box::new(Orientation::Vertical, 10);
+                let chooser = ColorChooserWidget::new();
+                let button = Button::new_with_label("Palette");
+                button.connect_clicked(clone!(
+                    chooser => move |_| {
+                        chooser.set_property_show_editor(false);
+                    }
+                ));
+                let hbox = Box::new(Orientation::Horizontal, 10);
+                hbox.add(&button);
+                let button = ToggleButton::new_with_label("Fade");
+                hbox.add(&button);
+                let spinb = SpinButton::new_with_range(0.0, 10000.0, 0.1);
+                hbox.add(&Label::new("Fading time:"));
+                hbox.add(&spinb);
+                hbox.add(&Label::new("s"));
+                //hbox.set_homogeneous(true);
+                chooser.connect_color_activated(clone!(
+                    u, button, spinb => move |_, rgba| {
+                        if button.get_active() {
+                            let t = spinb.get_value();
+                            let t = Duration::new(t.trunc() as u64,
+                                               (t.fract()*1000000000.0) as u32);
+                            u.borrow_mut()
+                                .fade_color_one(id,
+                                                (rgba.red*255.0) as u8,
+                                                (rgba.green*255.0) as u8,
+                                                (rgba.blue*255.0) as u8,
+                                                t);
+                            println!("Selected fading to color {} {} {}",
+                                     rgba.red, rgba.green, rgba.blue);
+                        } else {
+                            u.borrow_mut()
+                                .set_color_one(id,
+                                               (rgba.red*255.0) as u8,
+                                               (rgba.green*255.0) as u8,
+                                               (rgba.blue*255.0) as u8);
+                            println!("Selected snapping to color {} {} {}",
+                                     rgba.red, rgba.green, rgba.blue);
+                        }
+                    }
+                ));
+                gbox.add(&chooser);
+                gbox.add(&hbox);
+                noteb.append_page(&gbox, Some(&Label::new("Color")));
+            }
+            if u.borrow().is_dimmered(id) {
+                let s = Scale::new(Orientation::Vertical, None);
+                noteb.append_page(&s, Some(&Label::new("Dimmer")));
+            }
             sliders_cache.borrow_mut().insert(name.clone(), noteb.clone());
             nb = Some(noteb);
         };
@@ -272,6 +323,7 @@ fn light_selected(ls: TreeSelection, u: Rc<RefCell<Universe>>, paned: Paned,
             paned.remove(&old_nb);
         }
         paned.add2(&nb);
+        nb.set_hexpand(true);
         nb.show_all();
     }
 }
@@ -318,11 +370,11 @@ fn add_light(main_window: &ApplicationWindow,
             let number_of_channels = num_of_chs.get_value() as u16;
             let name = Rc::new(
                 if let Some(name) = name.get_text() {
-                    println!("{:?}", name);
+                    //println!("{:?}", name);
                     if let Some(_) = universe.borrow().get_index(&name) {
                         //error dialog (name must be unique) and
                         // go to prev step (actually, don't go on)
-                        println!("Name not unique!");
+                        //println!("Name not unique!");
                         let error_d:Dialog =
                             builder.get_object("name_not_unique").unwrap();
                         //connect all possible ways to close window
@@ -361,9 +413,9 @@ fn add_light(main_window: &ApplicationWindow,
             let g = Grid::new();
             let b = Box::new(Orientation::Vertical, 10);
             let butt_box = ButtonBox::new(Orientation::Horizontal);
-            let ok_button = Button::new_from_stock(gtk_sys::GTK_STOCK_OK);
+            let ok_button = Button::new_from_stock("gtk-ok");
             let cancel_button =
-                Button::new_from_stock(gtk_sys::GTK_STOCK_CANCEL);
+                Button::new_from_stock("gtk-cancel");
             cancel_button.connect_clicked(
                 clone!(add_dialog => move |_| {add_dialog.destroy()}));
             butt_box.add(&cancel_button);
@@ -409,7 +461,7 @@ fn add_light(main_window: &ApplicationWindow,
                         {
                             /* ERROR dialog:
                             RGB light only if all three colors are selected */
-                            println!("One of Red, Green, Blue missing");
+                            //println!("One of Red, Green, Blue missing");
                             let error_d:Dialog =
                                 builder.get_object("rgb_without_color")
                                 .unwrap();
@@ -432,7 +484,7 @@ fn add_light(main_window: &ApplicationWindow,
                         if dimmer.1.is_some() && dimmer.0.is_none() {
                             /* ERROR dialog:
                             fine dimmer only if coarse is present */
-                            println!("Fine without coarse!");
+                            //println!("Fine without coarse!");
                             let error_d:Dialog =
                                 builder.get_object("fine_without_coarse")
                                 .unwrap();
@@ -484,7 +536,7 @@ fn add_light(main_window: &ApplicationWindow,
                         status_bar.push(contid, "Light added");
                         let iter = list.append();
                         let v = Value::from(Some(&(*name)));
-                        println!("{:?}", v);
+                        //println!("{:?}", v);
                         list.set_value(&iter, 0, &v);
                         add_dialog.destroy();
                     }
