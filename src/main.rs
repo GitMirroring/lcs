@@ -267,21 +267,31 @@ fn light_selected(ls: TreeSelection, u: Rc<RefCell<Universe>>, paned: Paned,
             if u.borrow().is_colored(id) {
                 let gbox = Box::new(Orientation::Vertical, 10);
                 let chooser = ColorChooserWidget::new();
+                gbox.add(&chooser);
                 let button = Button::new_with_label("Palette");
                 button.connect_clicked(clone!(
                     chooser => move |_| {
+                        //let children:Vec<_> = chooser.get_children().iter()
+                        //    .map(|w| w.clone().downcast::<Box>().unwrap())
+                        //    .flat_map(|b| b.get_children())
+                        //    .map(|w| w.get_name())
+                        //    .collect();
+                        //println!("{:?}", children);
                         chooser.set_property_show_editor(false);
                     }
                 ));
                 let hbox = Box::new(Orientation::Horizontal, 10);
                 hbox.add(&button);
+                let button = Button::new_with_label("Select");
+                hbox.add(&button);
+                gbox.add(&hbox);
+                let hbox = Box::new(Orientation::Horizontal, 10);
                 let button = ToggleButton::new_with_label("Fade");
                 hbox.add(&button);
                 let spinb = SpinButton::new_with_range(0.0, 10000.0, 0.1);
                 hbox.add(&Label::new("Fading time:"));
                 hbox.add(&spinb);
                 hbox.add(&Label::new("s"));
-                //hbox.set_homogeneous(true);
                 chooser.connect_color_activated(clone!(
                     u, button, spinb => move |_, rgba| {
                         if button.get_active() {
@@ -294,26 +304,62 @@ fn light_selected(ls: TreeSelection, u: Rc<RefCell<Universe>>, paned: Paned,
                                                 (rgba.green*255.0) as u8,
                                                 (rgba.blue*255.0) as u8,
                                                 t);
-                            println!("Selected fading to color {} {} {}",
-                                     rgba.red, rgba.green, rgba.blue);
+                            //println!("Selected fading to color {} {} {}",
+                            //         rgba.red, rgba.green, rgba.blue);
                         } else {
                             u.borrow_mut()
                                 .set_color_one(id,
                                                (rgba.red*255.0) as u8,
                                                (rgba.green*255.0) as u8,
                                                (rgba.blue*255.0) as u8);
-                            println!("Selected snapping to color {} {} {}",
-                                     rgba.red, rgba.green, rgba.blue);
+                            //println!("Selected snapping to color {} {} {}",
+                            //         rgba.red, rgba.green, rgba.blue);
                         }
                     }
                 ));
-                gbox.add(&chooser);
                 gbox.add(&hbox);
                 noteb.append_page(&gbox, Some(&Label::new("Color")));
             }
             if u.borrow().is_dimmered(id) {
-                let s = Scale::new(Orientation::Vertical, None);
-                noteb.append_page(&s, Some(&Label::new("Dimmer")));
+                let gbox = Box::new(Orientation::Vertical, 10);
+                let s = Scale::new_with_range(Orientation::Horizontal, 0.0, 100.0, 0.001);
+                gbox.add(&s);
+                let hbox = Box::new(Orientation::Horizontal, 10);
+                let spinb = SpinButton::new_with_range(0.0, 10000.0, 0.1);
+                s.connect_change_value(clone!(
+                    u, spinb => move |_,_,value| {
+                        let t = spinb.get_value();
+                        let t = Duration::new(t.trunc() as u64,
+                                              (t.fract()*1000000000.0) as u32);
+                        u.borrow_mut().fade_to_value_one(id, value as u8, t);
+                        Inhibit(false)
+                    }
+                ));
+                let button = Button::new_with_label("Fade in");
+                button.connect_clicked(clone!(
+                    u, spinb => move |_| {
+                        let t = spinb.get_value();
+                        let t = Duration::new(t.trunc() as u64,
+                                              (t.fract()*1000000000.0) as u32);
+                        u.borrow_mut().fade_in_one(id, t);
+                    }
+                ));
+                hbox.add(&button);
+                let button = Button::new_with_label("Fade out");
+                button.connect_clicked(clone!(
+                    u, spinb => move |_| {
+                        let t = spinb.get_value();
+                        let t = Duration::new(t.trunc() as u64,
+                                              (t.fract()*1000000000.0) as u32);
+                        u.borrow_mut().fade_out_one(id, t);
+                    }
+                ));
+                hbox.add(&button);
+                hbox.add(&Label::new("Fading time:"));
+                hbox.add(&spinb);
+                hbox.add(&Label::new("s"));
+                gbox.add(&hbox);
+                noteb.append_page(&gbox, Some(&Label::new("Dimmer")));
             }
             sliders_cache.borrow_mut().insert(name.clone(), noteb.clone());
             nb = Some(noteb);
