@@ -390,6 +390,89 @@ It's not allowed to change the configuration".to_string());
         None
     }
 
+    pub fn fade_to_value_one(&mut self, id:usize , value:u8, t:Duration) -> Option<Transition>{
+        if let Some(ref c) = self.updater {
+            let s = c.get_arc();
+            if let Some(ref mut d) = self.dimmers[id] {
+                let mut d = d.clone();
+                let t = d.fade_to_value(value, t);    
+                let arc = Arc::new(AtomicBool::default());
+                let arc2= arc.clone();
+                return Some(Transition(thread::spawn(move || {
+                    while d.fade_step() {
+                        s.update();
+                        thread::sleep(t);
+                        if arc2.load(Ordering::Relaxed) {
+                            break;
+                        }
+                    }
+                }), arc))
+            }
+        }
+        None
+    }
+
+    pub fn fade_to_value_some(&mut self, ids:&[usize] , value:u8, t:Duration) -> Option<Transition>{
+        if let Some(ref c) = self.updater {
+            let s = c.get_arc();
+            let mut ds:Vec<Dimmer> = ids.iter().filter_map(|i| self.dimmers[*i].clone()).collect();
+            let t = ds.iter_mut().map(|d| d.fade_to_value(value, t)).min().unwrap();
+            let arc = Arc::new(AtomicBool::default());
+            let arc2 = arc.clone();
+            return Some(Transition(thread::spawn( move || {
+                let mut cond = true;
+                while cond {
+                    cond = false;
+                    for mut d in ds.iter_mut() {
+                        if d.fade_step() {
+                            cond = true;
+                        }
+                    }
+                    s.update();
+                    thread::sleep(t);
+                    if arc2.load(Ordering::Relaxed){
+                        break;
+                    }
+                }
+            }), arc))
+        }
+        None
+    }
+
+    pub fn fade_to_value_all(&mut self, value:u8, t:Duration) -> Option<Transition>{
+        if let Some(ref c) = self.updater {
+            let s = c.get_arc();
+            let mut ds:Vec<Dimmer> = self.dimmers.iter()
+                .filter_map(|d| {
+                    if let &Some(ref d) = d {
+                        Some(d.clone())
+                    } else {
+                        None
+                    }
+                }).collect();
+            let t = ds.iter_mut().map(|d| d.fade_to_value(value, t)).min().unwrap();
+            let arc = Arc::new(AtomicBool::default());
+            let arc2 = arc.clone();
+            return Some(Transition(thread::spawn( move || {
+                let mut cond = true;
+                while cond {
+                    cond = false;
+                    for mut d in ds.iter_mut() {
+                        if d.fade_step(){
+                            cond = true;
+                        }
+                    }
+                    s.update();
+                    thread::sleep(t);
+                    if arc2.load(Ordering::Relaxed) {
+                        break;
+                    }
+                }
+            }), arc))
+        }
+        None
+    }
+
     ///Set the color of the light identified by id
     pub fn set_color_one(&mut self, id:usize, red: u8, green: u8, blue:u8) {
         self.colors[id].as_mut().unwrap().set_color(red, green, blue);

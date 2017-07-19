@@ -217,6 +217,16 @@ impl Dimmer{
         }
     }
 
+    pub fn fade_to_value(&mut self, value:u8, d:Duration) -> Duration{
+        let a = self.coarse.fade_to_value(value);
+        if  a != 0 {
+            d / a as u32
+        }
+        else {
+            Duration::new(0,0)
+        }
+    }
+
     pub fn fade_step(&mut self) -> bool{
         self.coarse.fade_step()
     }
