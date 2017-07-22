@@ -41,8 +41,8 @@ use theban_interval_tree::IntervalTree;
 use memrange::Range;
 
 use dmxsystem::devs::*;
-use dmxsystem::channel::*;
 use dmxsystem::upthread::{Updater, UpThread};
+use ::ChVal;
 
 /// This struct is the facade of the DMS system. Through its methods
 /// is possible to control every funtionality offered by the system.
@@ -599,6 +599,19 @@ It's not allowed to change the configuration".to_string());
         }
         if let Some(ref u) = self.updater {
             u.update();
+        }
+    }
+
+    pub fn make_scene(&self) -> Vec<ChVal> {
+        self.lights.iter().flat_map(|l| l.ch_vals()).collect()
+    }
+
+    pub fn apply_scene(&self, scene: &[ChVal]) {
+        //this will be slow. I know that in the scene all channels of a light are contiguous
+        for &ChVal(ch, val) in scene.iter() {
+            let light = self.used_chs.get(Range::new(ch as u64, ch as u64)).unwrap();
+            let light = &self.lights[*light];
+            light.set(ChVal(ch,val));
         }
     }
 }

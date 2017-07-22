@@ -24,5 +24,10 @@ extern crate priority_queue;
 
 pub mod dmxsystem;
 pub mod cache;
+pub mod tools;
 
 pub use cache::Cache;
+
+///A couple channel, value
+#[derive(Copy, Clone, Debug)]
+pub struct ChVal(pub u16, pub u8);

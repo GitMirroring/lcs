@@ -26,6 +26,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::vec::Vec;
 
 use dmxsystem::channel::*;
+use ::ChVal;
 
 /// The simplest light seen as a vector of channels
 #[derive(Debug)]
@@ -52,7 +53,10 @@ impl<'a> SimpleLight{
     }
 
     pub fn set(&self, couple: ChVal){
-        self.channels[(couple.0-self.first_ch) as usize].lock().unwrap().set_value(couple.1);
+        self.channels[(couple.0-self.first_ch) as usize]
+            .lock()
+            .unwrap()
+            .set_value(couple.1);
         self.needs_update.store(true, Ordering::Relaxed);
     }
 
@@ -71,15 +75,22 @@ impl<'a> SimpleLight{
     pub fn get_id(&self) -> usize {
         self.id
     }
-    
+
     pub fn is_changed(&self) -> bool {
         self.needs_update.load(Ordering::Relaxed)
     }
-    
-    pub fn changed_ch_vals(&'a self) -> FilterMap<Iter<'a, Arc<Mutex<Channel>>>, fn(&Arc<Mutex<Channel>>) -> Option<ChVal>> {
-        self.channels.iter()
-            .filter_map(ch_val as _)
+
+    pub fn changed_ch_vals(&'a self) -> FilterMap<Iter<'a, Arc<Mutex<Channel>>>,
+                                                  fn(&Arc<Mutex<Channel>>)
+                                                     -> Option<ChVal>> {
+        self.channels.iter().filter_map(ch_val)
     }
+
+    pub fn ch_vals(&'a self) -> Map<Iter<'a, Arc<Mutex<Channel>>>,
+                                    fn(&Arc<Mutex<Channel>>) -> ChVal> {
+        self.channels.iter().map(ch_val2)
+    }
+
     pub fn set_updated(&'a self){
         self.needs_update.store(false, Ordering::Relaxed);
     }
@@ -92,6 +103,11 @@ fn ch_val(r: &Arc<Mutex<Channel>>) -> Option<ChVal>{
     } else {
         None
     }
+}
+
+//find a better name
+fn ch_val2(r: &Arc<Mutex<Channel>>) -> ChVal{
+    r.lock().unwrap().get_ch_val()
 }
 
 /// The colored lights like RGB LED Par or also the colors settings of LED RGB Mobile heads.
@@ -131,7 +147,8 @@ impl ColorLight {
     }
     pub fn set_color(&mut self, r:u8, g:u8, b:u8){
         //How to manage white?
-        //I would like something that selecting a color from a color tool automagically select the best quantity of white.
+        //I would like something that selecting a color from a color tool
+        //automagically select the best quantity of white.
         if self.cmy == false{
             self.r.set_value(r);
             self.g.set_value(g);
@@ -159,7 +176,7 @@ impl ColorLight {
             Duration::new(0,0)
         } else {
             d/max
-        }  
+        }
     }
     pub fn fade_step(&mut self) -> bool{
         let r = self.r.fade_step();
@@ -170,7 +187,8 @@ impl ColorLight {
     }
 }
 
-/// This decorator is provided for managing dimmered lights. It also supports coarse+fine dimmers.
+/// This decorator is provided for managing dimmered lights.
+///It also supports coarse+fine dimmers.
 /// offers fade-in, fade-out and black-out functionalities.
 #[derive(Clone, Debug)]
 pub struct Dimmer {
@@ -206,7 +224,7 @@ impl Dimmer{
             Duration::new(0,0)
         }
     }
-    
+
     pub fn fade_out(&mut self, d:Duration) -> Duration{
         let a = self.coarse.fade_out();
         if  a != 0 {

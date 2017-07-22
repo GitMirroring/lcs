@@ -271,12 +271,6 @@ fn light_selected(ls: TreeSelection, u: Rc<RefCell<Universe>>, paned: Paned,
                 let button = Button::new_with_label("Palette");
                 button.connect_clicked(clone!(
                     chooser => move |_| {
-                        //let children:Vec<_> = chooser.get_children().iter()
-                        //    .map(|w| w.clone().downcast::<Box>().unwrap())
-                        //    .flat_map(|b| b.get_children())
-                        //    .map(|w| w.get_name())
-                        //    .collect();
-                        //println!("{:?}", children);
                         chooser.set_property_show_editor(false);
                     }
                 ));
@@ -304,16 +298,12 @@ fn light_selected(ls: TreeSelection, u: Rc<RefCell<Universe>>, paned: Paned,
                                                 (rgba.green*255.0) as u8,
                                                 (rgba.blue*255.0) as u8,
                                                 t);
-                            //println!("Selected fading to color {} {} {}",
-                            //         rgba.red, rgba.green, rgba.blue);
                         } else {
                             u.borrow_mut()
                                 .set_color_one(id,
                                                (rgba.red*255.0) as u8,
                                                (rgba.green*255.0) as u8,
                                                (rgba.blue*255.0) as u8);
-                            //println!("Selected snapping to color {} {} {}",
-                            //         rgba.red, rgba.green, rgba.blue);
                         }
                     }
                 ));

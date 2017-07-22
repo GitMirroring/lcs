@@ -33,7 +33,7 @@ use serial::prelude::*;
 use serial::PortSettings;
 
 use dmxsystem::devs::*;
-use dmxsystem::channel::ChVal;
+use ::ChVal;
 #[derive(Debug)]
 pub struct Updater{
     devs: Vec<Arc<SimpleLight>>,

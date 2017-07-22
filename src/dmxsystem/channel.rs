@@ -18,9 +18,7 @@ along with LCS.  If not, see <http://www.gnu.org/licenses/>. */
 use std::u8;
 use std::sync::{Arc, Mutex};
 
-///A couple channel, value
-#[derive(Debug)]
-pub struct ChVal(pub u16, pub u8);
+use ::ChVal;
 
 #[derive(Copy, Clone, Debug)]
 enum Dir{
