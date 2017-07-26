@@ -26,7 +26,6 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use std::thread;
-use std::thread::JoinHandle;
 
 use std::fs::File;
 use std::path::Path;
@@ -43,6 +42,7 @@ use memrange::Range;
 use dmxsystem::devs::*;
 use dmxsystem::upthread::{Updater, UpThread};
 use ::ChVal;
+use ::Transition;
 
 /// This struct is the facade of the DMS system. Through its methods
 /// is possible to control every funtionality offered by the system.
@@ -56,7 +56,6 @@ pub struct Universe {
     dimmers:  Vec<Option<Dimmer>>,
     updater:  Option<UpThread>,
 }
-pub struct Transition(JoinHandle<()>, Arc<AtomicBool>);
 
 impl Universe {
 
@@ -189,6 +188,15 @@ It's not allowed to change the configuration".to_string());
     /// and wakes up the updater, if any.
     pub fn set(&mut self, id: usize, ch: u16, val: u8){
         self.lights[id].set(ChVal(ch, val));
+        if let Some(ref c) = self.updater {
+            c.update();
+        }
+    }
+
+    pub fn set_some(&mut self, ids: &[usize], ch:u16, val: u8) {
+        for id in ids {
+            self.lights[*id].set(ChVal(ch, val));
+        }
         if let Some(ref c) = self.updater {
             c.update();
         }
@@ -476,12 +484,18 @@ It's not allowed to change the configuration".to_string());
     ///Set the color of the light identified by id
     pub fn set_color_one(&mut self, id:usize, red: u8, green: u8, blue:u8) {
         self.colors[id].as_mut().unwrap().set_color(red, green, blue);
+        if let Some(ref c) = self.updater {
+            c.update();
+        }
     }
 
     ///Set the color of the lights identified by the id's in the provided slice.
     pub fn set_color_some(&mut self, ids: &[usize], red: u8, green: u8, blue:u8) {
         for id in ids {
             self.colors[*id].as_mut().unwrap().set_color(red, green, blue);
+        }
+        if let Some(ref c) = self.updater {
+            c.update();
         }
     }
 
@@ -495,6 +509,9 @@ It's not allowed to change the configuration".to_string());
             }
         }) {
             c.set_color(red, green, blue);
+        }
+        if let Some(ref c) = self.updater {
+            c.update();
         }
     }
   
@@ -623,13 +640,5 @@ impl Drop for Universe {
         if let Some(a) = self.updater.take() {
             a.stop();
         }
-    }
-}
-
-impl Transition{
-    /// Stop a started transition istantly
-    pub fn stop(self){
-        self.1.store(true, Ordering::Relaxed);
-        self.0.join().unwrap();
     }
 }

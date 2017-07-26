@@ -31,3 +31,16 @@ pub use cache::Cache;
 ///A couple channel, value
 #[derive(Copy, Clone, Debug)]
 pub struct ChVal(pub u16, pub u8);
+
+use std::thread::JoinHandle;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+pub struct Transition(JoinHandle<()>, Arc<AtomicBool>);
+
+impl Transition{
+    /// Stop a started transition istantly
+    pub fn stop(self){
+        self.1.store(true, Ordering::Relaxed);
+        self.0.join().unwrap();
+    }
+}

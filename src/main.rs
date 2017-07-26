@@ -35,6 +35,7 @@ use gtk::{
 
 use lcs::dmxsystem::Universe;
 use lcs::cache::{Cache, CachingPolicy};
+use lcs::tools::scenes::*;
 
 /* the following constants contains the glade sources as strings.
 Change the argument of include_str! if the path of the files changes */
@@ -67,6 +68,7 @@ fn main() {
     let sliders_cache: Rc<RefCell<Cache<String, Notebook>>> =
         Rc::new(RefCell::new(Cache::new(16,
                                         CachingPolicy::LeastFrequentlyUsed)));
+    let before_bo:Rc<RefCell<Option<Scene>>> = Rc::new(RefCell::new(None));
 
     if gtk::init().is_err(){
         panic!("Fatal error! Unable to initialize Graphic Interface")
@@ -116,14 +118,19 @@ fn main() {
     ));
 
     /* BlackOut Button */
-    // TODO: when scenes will be available,
     // create a temporary scene and remember the state,
     // so that, when black out is deactivated, the previous state is restored
     // a toggle button could be used
     let bo_bttn: ToolButton = builder.get_object("black_out").unwrap();
     bo_bttn.connect_clicked(clone!(
-        u => move |_| {
-            u.borrow_mut().go_bo();
+        u, before_bo => move |_| {
+            let mut before_bo = before_bo.borrow_mut();
+            if let Some(tmp_scene) = before_bo.take() {
+                tmp_scene.apply(&(*u.borrow()));
+            } else {
+                *before_bo = Some(Scene::anon(&(*u.borrow())));
+                u.borrow_mut().go_bo();
+            }
         }
     ));
 

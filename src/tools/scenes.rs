@@ -20,27 +20,32 @@ use ::dmxsystem::universe::Universe;
 use ::ChVal;
 
 #[derive(Debug)]
-pub struct Scene<'a> {
-    name: String,
-    universe: &'a Universe,
+pub struct Scene {
+    name: Option<String>,
     state: Vec<ChVal>
 }
 
-impl<'a> Scene<'a> {
-    pub fn new(universe: &'a Universe, name: String) -> Scene<'a> {
+impl Scene {
+    pub fn new(universe: &Universe, name: String) -> Scene {
         Scene{
-            name: name,
-            universe: universe,
+            name: Some(name),
             state: universe.make_scene()
         }
     }
 
-    pub fn name(&self) -> &str{
-        self.name.as_str()
+    pub fn anon(universe:&Universe) -> Scene {
+        Scene{
+            name: None,
+            state: universe.make_scene()
+        }
     }
 
-    pub fn apply(&self) {
-        self.universe.apply_scene(self.state.as_slice())
+    pub fn name(&self) -> Option<&str>{
+        self.name.as_ref().map(String::as_str)
+    }
+
+    pub fn apply(&self, universe: &Universe) {
+        universe.apply_scene(self.state.as_slice())
     }
 }
 
@@ -48,7 +53,7 @@ use std::time::Duration;
 use std::thread;
 #[derive(Debug)]
 pub struct Sequence<'a> {
-    scenes: Vec<&'a Scene<'a>>,
+    scenes: Vec<&'a Scene>,
     timings: Vec<Duration>,
     repeat: bool
 }
@@ -62,7 +67,7 @@ impl<'a> Sequence <'a> {
         }
     }
 
-    pub fn add_scene(&mut self, scene:&'a Scene<'a>) {
+    pub fn add_scene(&mut self, scene:&'a Scene) {
         self.scenes.push(scene);
         self.timings.push(Duration::default());
     }
@@ -76,15 +81,15 @@ impl<'a> Sequence <'a> {
         self.timings[scene] = timing;
     }
 
-    pub fn run(&self) {
+    pub fn run(&self, universe: &Universe) {
         if self.repeat {
             for (scene, timing) in self.scenes.iter().zip(self.timings.iter()).cycle() {
-                scene.apply();
+                scene.apply(universe);
                 thread::sleep(*timing);
             }
         } else {
             for (scene, timing) in self.scenes.iter().zip(self.timings.iter()) {
-                scene.apply();
+                scene.apply(universe);
                 thread::sleep(*timing);
             }
         }
