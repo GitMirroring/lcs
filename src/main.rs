@@ -265,6 +265,12 @@ fn light_selected(ls: TreeSelection, u: Rc<RefCell<Universe>>, paned: Paned,
                         Inhibit(false)
                     }
                 ));
+                s.connect_show(clone!(
+                    light => move |s| {
+                        let val = light.get_value(i-start);
+                        s.set_value(val as f64);
+                    }
+                ));
                 g.attach(&s, ((i-start) % ELEMENTS_PER_ROW) as i32,
                          ((i-start) / ELEMENTS_PER_ROW) as i32, 1, 1);
             }

@@ -50,6 +50,11 @@ impl Channel {
             needs_update: false
         }
     }
+
+    pub fn value(&self) -> u8 {
+        self.value
+    }
+    
     pub fn is_changed(&self) -> bool{
         self.needs_update
     }

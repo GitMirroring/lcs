@@ -39,6 +39,7 @@ pub struct SimpleLight{
 
 impl<'a> SimpleLight{
 
+    /// Create a new simple light
     pub fn new(id: usize, first_ch: u16, number_of_chs: u16) -> SimpleLight {
         let mut tmp_vec = Vec::with_capacity(number_of_chs as _);
         for i in (first_ch..).take(number_of_chs as _) {
@@ -52,6 +53,7 @@ impl<'a> SimpleLight{
         }
     }
 
+    /// set the value of a channel
     pub fn set(&self, couple: ChVal){
         self.channels[(couple.0-self.first_ch) as usize]
             .lock()
@@ -60,16 +62,24 @@ impl<'a> SimpleLight{
         self.needs_update.store(true, Ordering::Relaxed);
     }
 
+    /// get the first channel set for this light
     pub fn get_first_ch(&self) -> u16 {
         self.first_ch
     }
 
+    /// get the number of channels of `self`
     pub fn get_number_of_chs(&self) -> u16 {
         self.channels.len() as u16
     }
 
+    /// get the i-th channel of self
     pub fn get_ch(&self, i:u16) -> Arc<Mutex<Channel>>{
         self.channels[i as usize].clone()
+    }
+
+    /// get the value of the channel
+    pub fn get_value(&self, channel:u16) -> u8 {
+        self.channels[channel as usize].lock().unwrap().value()
     }
 
     pub fn get_id(&self) -> usize {
