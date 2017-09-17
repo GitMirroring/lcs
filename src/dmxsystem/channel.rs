@@ -66,6 +66,7 @@ impl Channel {
     }
     pub fn set_value(&mut self, value: u8) {
         self.value=value;
+        println!("Value set to {}", value);
         self.needs_update = true;
     }
 }

@@ -87,7 +87,7 @@ impl<K, V> Cache<K, V>
                     self.replacement_order.change_priority(&idx, self.dtime);
                     self.dtime -= 1;
                 },
-                CachingPolicy::Random => {}
+                CachingPolicy::Random => unimplemented!()
             }
             Some(v)
         } else {

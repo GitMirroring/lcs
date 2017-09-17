@@ -23,6 +23,7 @@ use std::rc::Rc;
 use std::cell::{Cell, RefCell};
 use std::error::Error;
 use std::time::Duration;
+use std::collections::HashSet;
 
 use gtk::prelude::*;
 use gtk::{
@@ -30,7 +31,7 @@ use gtk::{
     Builder, ApplicationWindow, MenuItem, Grid, ButtonBox, Value,
     Entry, Label, ComboBoxText, Orientation, Statusbar, Adjustment,
     MessageDialog, Scale, Paned, Notebook, ColorChooserWidget,
-    SpinButton, ToggleButton
+    SpinButton, ToggleButton, MessageDialogExt
 };
 
 use lcs::dmxsystem::Universe;
@@ -41,6 +42,7 @@ use lcs::tools::scenes::*;
 Change the argument of include_str! if the path of the files changes */
 const GLADE_SRC: &'static str=include_str!("GUI.glade");
 const ADD_LIGHT_DIALOG_SRC: &'static str=include_str!("add_light_dialog.glade");
+const ADD_SCENE_DIALOG_SRC: &'static str=include_str!("add_scene_dialog.glade");
 const ELEMENTS_PER_ROW: u16 = 8;
 
 /* The clone macro from gtk-rs */
@@ -69,13 +71,19 @@ fn main() {
         Rc::new(RefCell::new(Cache::new(16,
                                         CachingPolicy::LeastFrequentlyUsed)));
     let before_bo:Rc<RefCell<Option<Scene>>> = Rc::new(RefCell::new(None));
+    let scenes: Rc<RefCell<HashSet<Scene>>> =
+        Rc::new(RefCell::new(HashSet::new()));
 
     if gtk::init().is_err(){
         panic!("Fatal error! Unable to initialize Graphic Interface")
     }
 
     let builder = Builder::new();
-    builder.add_from_string(GLADE_SRC).unwrap();
+    let result = builder.add_from_string(GLADE_SRC);
+    match result {
+        Ok(_) => {}
+        Err(message) => println!("{}", message)
+    }
 
     let window: ApplicationWindow = builder.get_object("main").unwrap();
     /* Status bar*/
@@ -117,6 +125,31 @@ fn main() {
         }
     ));
 
+    /* Add light dialog */
+    let tmp_button: ToolButton = builder.get_object("add_light_btn").unwrap();
+    tmp_button.connect_clicked(clone!(
+        u, stat, window, lights_list => move |_| {
+            add_light(&window, stat.clone(), u.clone(), lights_list.clone());
+        }
+    ));
+    let tmp_menuitem: MenuItem = builder.get_object("add_light_btn_menu").unwrap();
+    tmp_menuitem.connect_activate(clone!(
+        u, stat, window, lights_list => move |_| {
+            add_light(&window, stat.clone(), u.clone(), lights_list.clone());
+        }
+    ));
+
+    let scene_list: ListStore = builder.get_object("scene_list").unwrap();
+    let scene_select: TreeSelection = builder.get_object("scenes_select").unwrap();
+    
+    /* Add scene dialog*/
+    let tmp_menuitem: MenuItem = builder.get_object("add_scene_btn_menu").unwrap();
+    tmp_menuitem.connect_activate(clone!(
+        u, stat, window => move |_| {
+            add_scene(&window, stat.clone(), u.clone(), scene_list.clone(), scenes.clone());
+        }
+    ));
+
     /* BlackOut Button */
     // create a temporary scene and remember the state,
     // so that, when black out is deactivated, the previous state is restored
@@ -134,14 +167,7 @@ fn main() {
         }
     ));
 
-    /* Add light dialog */
-    let tmp_button: ToolButton = builder.get_object("add_light_btn").unwrap();
-    tmp_button.connect_clicked(clone!(
-        u, stat, window, lights_list => move |_| {
-            add_light(&window, stat.clone(), u.clone(), lights_list.clone());
-        }
-    ));
-
+    /* quit */
     let tmp_menuitem: MenuItem = builder.get_object("quit_menuitem").unwrap();
     tmp_menuitem.connect_activate(|_| {
         gtk::main_quit();
@@ -174,7 +200,7 @@ fn main() {
         u, error => move |_| {
             if let Err(e) = u.borrow_mut()
                 .start(serial::PortSettings::default()){
-                    error.set_secondary_text(Some(e.description()));
+                    error.set_property_secondary_text(Some(e.description()));
                     error.run();
                     error.hide();
                 };
@@ -198,7 +224,7 @@ fn main() {
     stop_bttn.connect_clicked(clone!(
         u, error => move |_| {
             if let Err(e) = u.borrow_mut().stop() {
-                error.set_secondary_text(Some(e.as_str()));
+                error.set_property_secondary_text(Some(e.as_str()));
                 error.run();
                 error.hide();
             };
@@ -251,6 +277,7 @@ fn light_selected(ls: TreeSelection, u: Rc<RefCell<Universe>>, paned: Paned,
             let id = light.get_id();
             let n = light.get_number_of_chs();
             let start = light.get_first_ch();
+            let mut v = Vec::new();
             for i in start..start+n {
                 // add sliders to the grid
                 let s =
@@ -265,16 +292,23 @@ fn light_selected(ls: TreeSelection, u: Rc<RefCell<Universe>>, paned: Paned,
                         Inhibit(false)
                     }
                 ));
-                s.connect_show(clone!(
-                    light => move |s| {
-                        let val = light.get_value(i-start);
-                        s.set_value(val as f64);
-                    }
-                ));
                 g.attach(&s, ((i-start) % ELEMENTS_PER_ROW) as i32,
                          ((i-start) / ELEMENTS_PER_ROW) as i32, 1, 1);
+                v.push(s);
             }
             noteb.append_page(&g, Some(&Label::new("Raw channels")));
+            // Update the position of cursors when the Raw channels page is showed again.
+            noteb.connect_switch_page(clone!(
+                light => move |_,_, p| {
+                    if p == 0 {
+                        println!("Here!");
+                        for (i, s) in v.iter().enumerate() {
+                            let val = light.get_value(i as u16);
+                            s.set_value(val as f64);
+                        }
+                    }
+                }
+            ));
             g.set_column_homogeneous(true);
             g.set_row_homogeneous(true);
             if u.borrow().is_colored(id) {
@@ -325,7 +359,8 @@ fn light_selected(ls: TreeSelection, u: Rc<RefCell<Universe>>, paned: Paned,
             }
             if u.borrow().is_dimmered(id) {
                 let gbox = Box::new(Orientation::Vertical, 10);
-                let s = Scale::new_with_range(Orientation::Horizontal, 0.0, 100.0, 0.001);
+                let s = Scale::new_with_range(Orientation::Horizontal,
+                                              0.0, 100.0, 0.001);
                 gbox.add(&s);
                 let hbox = Box::new(Orientation::Horizontal, 10);
                 let spinb = SpinButton::new_with_range(0.0, 10000.0, 0.1);
@@ -375,6 +410,83 @@ fn light_selected(ls: TreeSelection, u: Rc<RefCell<Universe>>, paned: Paned,
         nb.set_hexpand(true);
         nb.show_all();
     }
+}
+
+fn add_scene(main_window: &ApplicationWindow,
+             status_bar: Statusbar,
+             universe: Rc<RefCell<Universe>>,
+             list: ListStore,
+             scenes: Rc<RefCell<HashSet<Scene>>>) {
+    let builder = Builder::new();
+    match builder.add_from_string(ADD_SCENE_DIALOG_SRC) {
+        Ok(_) => {},
+        Err(e) =>  panic!("Error in glade source: {}", e),
+    }
+
+    let add_dialog: Dialog = builder.get_object("dialog").unwrap();
+        
+
+    add_dialog.set_transient_for(Some(main_window));
+
+    //connect all possible ways to close window
+    add_dialog.connect_close(clone!(
+        add_dialog => move |_| {
+            add_dialog.destroy();
+        }
+    ));
+    builder.get_object::<Button>("cancel").unwrap()
+        .connect_clicked(clone!(
+            add_dialog => move |_| {
+                add_dialog.destroy();
+            }
+        ));
+    add_dialog.connect_delete_event(clone!(
+        add_dialog => move |_,_|{
+            add_dialog.destroy();
+            Inhibit(false)
+        }
+    ));
+
+    //connect ok button
+    let ok_btn: Button = builder.get_object("ok").unwrap();
+    ok_btn.connect_clicked(clone!(
+        universe, list, scenes, builder, add_dialog => move |_| {
+            let name = builder.get_object::<Entry>("name")
+                .unwrap()
+                .get_text();
+            match name {
+                None => {
+                    let error: Dialog = builder.get_object("name_null").unwrap();
+                    error.run();
+                    error.hide();
+                }
+                Some(name) => {
+                    if name.len() == 0 {
+                        let error: Dialog = builder.get_object("name_null").unwrap();
+                        error.run();
+                        error.hide();
+                        return;
+                    }
+                    let new_s = Scene::new(&(*universe.borrow()), name.clone());
+                    if scenes.borrow().contains(&new_s) {
+                        let error:Dialog = builder.get_object("name_not_unique").unwrap();
+                        error.run();
+                        error.hide();
+                        return;
+                    }
+                    scenes.borrow_mut().insert(new_s);
+                    let contid = status_bar.get_context_id("Add scene");
+                    status_bar.push(contid, "Scene crated");
+                    let iter = list.append();
+                    let v = Value::from(Some(&(*name)));
+                    list.set_value(&iter, 0, &v);
+                    add_dialog.destroy();
+                }
+            }
+        }
+    ));
+
+    add_dialog.run();
 }
 
 fn add_light(main_window: &ApplicationWindow,
