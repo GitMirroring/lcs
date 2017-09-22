@@ -29,7 +29,7 @@ pub mod tools;
 pub use cache::Cache;
 
 ///A couple channel, value
-#[derive(Copy, Clone, Debug)]
+#[derive(Copy, Clone, Debug, Hash, PartialEq, Eq)]
 pub struct ChVal(pub u16, pub u8);
 
 use std::thread::JoinHandle;

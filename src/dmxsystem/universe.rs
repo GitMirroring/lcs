@@ -124,7 +124,7 @@ It's not allowed to change the configuration".to_string());
         if self.used_chs
             .range(first_ch as u64,(first_ch+number_of_channels-1) as u64)
             .count() > 0 {
-                return Err("Intersection of channels".to_string());
+                return Err(format!("Intersection of channels"));
             };
         self.names.insert(name, ());
         let new_light = Arc::new(
@@ -626,7 +626,11 @@ It's not allowed to change the configuration".to_string());
     pub fn apply_scene(&self, scene: &[ChVal]) {
         //this will be slow. I know that in the scene all channels of a light are contiguous
         for &ChVal(ch, val) in scene.iter() {
-            let light = self.used_chs.get(Range::new(ch as u64, ch as u64)).unwrap();
+            //println!("applying scene: channel {}, value {}", ch, val);
+            //println!("{:?}", self.used_chs);
+            let light = self.used_chs.range(ch as u64, ch as u64)
+                .next()
+                .unwrap().1;
             let light = &self.lights[*light];
             light.set(ChVal(ch,val));
         }

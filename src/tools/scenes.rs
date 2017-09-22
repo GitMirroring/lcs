@@ -16,57 +16,23 @@ GNU General Public License for more details.
 You should have received a copy of the GNU General Public License
 along with LCS.  If not, see <http://www.gnu.org/licenses/>. */
 
-use std::hash::{Hash, Hasher};
-use std::cmp::{PartialEq, Eq};
-
 use ::dmxsystem::universe::Universe;
 use ::ChVal;
 
-#[derive(Debug)]
+#[derive(Debug, Hash, PartialEq, Eq)]
 pub struct Scene {
-    name: Option<String>,
     state: Vec<ChVal>
 }
 
 impl Scene {
-    pub fn new(universe: &Universe, name: String) -> Scene {
+    pub fn new(universe: &Universe) -> Scene {
         Scene{
-            name: Some(name),
             state: universe.make_scene()
         }
-    }
-
-    pub fn anon(universe:&Universe) -> Scene {
-        Scene{
-            name: None,
-            state: universe.make_scene()
-        }
-    }
-
-    pub fn name(&self) -> Option<&str>{
-        self.name.as_ref().map(String::as_str)
-    }
-
-    pub fn rename(&mut self, new_name: String) {
-        self.name = Some(new_name);
     }
 
     pub fn apply(&self, universe: &Universe) {
         universe.apply_scene(self.state.as_slice())
-    }
-}
-
-impl PartialEq for Scene {
-    fn eq(&self, other: &Scene) -> bool {
-        self.name == other.name
-    }
-}
-
-impl Eq for Scene {}
-
-impl Hash for Scene {
-    fn hash<H: Hasher> (&self, state: &mut H) {
-        self.name.hash(state);
     }
 }
 

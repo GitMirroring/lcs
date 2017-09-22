@@ -20,21 +20,23 @@ extern crate gtk;
 extern crate serial;
 
 use std::rc::Rc;
+use std::sync::Arc;
 use std::cell::{Cell, RefCell};
 use std::error::Error;
 use std::time::Duration;
-use std::collections::HashSet;
+use std::collections::HashMap;
 
 use gtk::prelude::*;
 use gtk::{
-    ToolButton, Button, Dialog, Box, ListStore, TreeSelection,
+    Widget, ToolButton, Button, Dialog, Box, ListStore, TreeSelection,
     Builder, ApplicationWindow, MenuItem, Grid, ButtonBox, Value,
     Entry, Label, ComboBoxText, Orientation, Statusbar, Adjustment,
     MessageDialog, Scale, Paned, Notebook, ColorChooserWidget,
-    SpinButton, ToggleButton, MessageDialogExt
+    SpinButton, ToggleButton, MessageDialogExt, Container
 };
 
 use lcs::dmxsystem::Universe;
+use lcs::dmxsystem::devs::SimpleLight;
 use lcs::cache::{Cache, CachingPolicy};
 use lcs::tools::scenes::*;
 
@@ -63,16 +65,17 @@ macro_rules! clone {
     );
 }
 
+type ScenesContainer = Rc<RefCell<HashMap<String, Scene>>>;
+type SlidCache = Rc<RefCell<Cache<String, Notebook>>>;
+
 fn main() {
 
     let u = Rc::new(RefCell::new(Universe::new()));
     let fullscreen = Rc::new(Cell::new(false));
-    let sliders_cache: Rc<RefCell<Cache<String, Notebook>>> =
-        Rc::new(RefCell::new(Cache::new(16,
-                                        CachingPolicy::LeastFrequentlyUsed)));
+    let sliders_cache: SlidCache = Rc::new(RefCell::new(Cache::new(16,
+                                                                   CachingPolicy::LeastFrequentlyUsed)));
     let before_bo:Rc<RefCell<Option<Scene>>> = Rc::new(RefCell::new(None));
-    let scenes: Rc<RefCell<HashSet<Scene>>> =
-        Rc::new(RefCell::new(HashSet::new()));
+    let scenes: ScenesContainer = Rc::new(RefCell::new(HashMap::new()));
 
     if gtk::init().is_err(){
         panic!("Fatal error! Unable to initialize Graphic Interface")
@@ -145,8 +148,22 @@ fn main() {
     /* Add scene dialog*/
     let tmp_menuitem: MenuItem = builder.get_object("add_scene_btn_menu").unwrap();
     tmp_menuitem.connect_activate(clone!(
-        u, stat, window => move |_| {
+        scenes, u, stat, window => move |_| {
             add_scene(&window, stat.clone(), u.clone(), scene_list.clone(), scenes.clone());
+        }
+    )); 
+
+    /* Scene selection */
+    scene_select.connect_changed(clone!(
+        u, scenes, paned, lights_select => move |selection| {
+            let (model, selection) = selection.get_selected().unwrap();
+            let scene_name = model.get_value(&selection, 0);
+            let scene_name:String = scene_name.get().unwrap();
+            let (paths, model) = lights_select.get_selected_rows();
+            let selection = model.get_iter(&paths[0]).unwrap();
+            let light_name: String = model.get_value(&selection, 0).get().unwrap();
+            scenes.borrow().get(&scene_name).unwrap().apply(&(*u.borrow()));
+            update_sliders_view(paned.clone(), u.borrow().get_light(light_name.as_str()).unwrap());
         }
     ));
 
@@ -156,14 +173,18 @@ fn main() {
     // a toggle button could be used
     let bo_bttn: ToolButton = builder.get_object("black_out").unwrap();
     bo_bttn.connect_clicked(clone!(
-        u, before_bo => move |_| {
+        u, paned, before_bo, lights_select => move |_| {
             let mut before_bo = before_bo.borrow_mut();
             if let Some(tmp_scene) = before_bo.take() {
                 tmp_scene.apply(&(*u.borrow()));
             } else {
-                *before_bo = Some(Scene::anon(&(*u.borrow())));
+                *before_bo = Some(Scene::new(&(*u.borrow())));
                 u.borrow_mut().go_bo();
             }
+            let (paths, model) = lights_select.get_selected_rows();
+            let selection = model.get_iter(&paths[0]).unwrap();
+            let light_name: String = model.get_value(&selection, 0).get().unwrap();
+            update_sliders_view(paned.clone(), u.borrow().get_light(light_name.as_str()).unwrap());
         }
     ));
 
@@ -243,9 +264,6 @@ fn main() {
     let contid = stat.get_context_id("Ready");
     stat.push(contid, "Ready");
     gtk::main();
-
-    //let l = u.add_light("Par1".to_string(), 1, 4);
-
 }
 
 fn toggle_fullscreen(fullscreen: Rc<Cell<bool>>, window: ApplicationWindow) {
@@ -258,8 +276,23 @@ fn toggle_fullscreen(fullscreen: Rc<Cell<bool>>, window: ApplicationWindow) {
     }
 }
 
+fn update_sliders_view(paned: Paned, light: Arc<SimpleLight>){
+    if let Some(nb) = paned.get_child2(){
+        let nb = nb.downcast::<Notebook>().unwrap();
+        let tmp = nb.get_children()[0].clone()
+            .downcast::<Container>()
+            .unwrap()
+            .get_children();
+        let sliders = tmp.iter().rev()
+            .map(|a| a.clone().downcast::<Scale>().unwrap());
+        for (i, s) in sliders.enumerate() {
+            s.set_value(light.get_value(i as u16) as f64);
+        }
+    }
+}
+
 fn light_selected(ls: TreeSelection, u: Rc<RefCell<Universe>>, paned: Paned,
-                  sliders_cache: Rc<RefCell<Cache<String, Notebook>>>){
+                  sliders_cache: SlidCache){
     let (rows, tm) = ls.get_selected_rows();
     if rows.len() == 1 {
         let name: String =
@@ -416,7 +449,7 @@ fn add_scene(main_window: &ApplicationWindow,
              status_bar: Statusbar,
              universe: Rc<RefCell<Universe>>,
              list: ListStore,
-             scenes: Rc<RefCell<HashSet<Scene>>>) {
+             scenes: ScenesContainer) {
     let builder = Builder::new();
     match builder.add_from_string(ADD_SCENE_DIALOG_SRC) {
         Ok(_) => {},
@@ -467,14 +500,14 @@ fn add_scene(main_window: &ApplicationWindow,
                         error.hide();
                         return;
                     }
-                    let new_s = Scene::new(&(*universe.borrow()), name.clone());
-                    if scenes.borrow().contains(&new_s) {
+                    let new_s = Scene::new(&(*universe.borrow()));
+                    if scenes.borrow().contains_key(&name) {
                         let error:Dialog = builder.get_object("name_not_unique").unwrap();
                         error.run();
                         error.hide();
                         return;
                     }
-                    scenes.borrow_mut().insert(new_s);
+                    scenes.borrow_mut().insert(name.clone(), new_s);
                     let contid = status_bar.get_context_id("Add scene");
                     status_bar.push(contid, "Scene crated");
                     let iter = list.append();
