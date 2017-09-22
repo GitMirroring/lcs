@@ -106,6 +106,18 @@ impl<'a> SimpleLight{
     }
 }
 
+use ::serde::ser::{Serialize, Serializer, SerializeStruct};
+impl Serialize for SimpleLight {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+        where S: Serializer {
+        let mut state = serializer.serialize_struct("SimpleLight", 3)?;
+        state.serialize_field("id", &self.id)?;
+        state.serialize_field("first_ch", &self.first_ch)?;
+        state.serialize_field("n_of_chs", &self.channels.len())?;
+        state.end()
+    }
+}
+
 fn ch_val(r: &Arc<Mutex<Channel>>) -> Option<ChVal>{
     let ch = r.lock().unwrap();
     if ch.is_changed(){
